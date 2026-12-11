@@ -33,15 +33,9 @@ namespace fluffy_fox::rendering
 	constexpr uint32_t WIDTH = 800;
 	constexpr uint32_t HEIGHT = 600;
 	constexpr uint32_t MAX_FRAMES_IN_FLIGHT = 2;
-
-	// const std::string MODEL_PATH = "models/viking_room.gltf";
-	const std::string MODEL_PATH = "models/source/kiu_1015162433_texture.glb";
-	// const std::string MODEL_PATH = "models/lowpoly_fox.glb";
-	// const std::string MODEL_PATH = "models/shiba.glb";
-	const bool USE_MODEL_TEXTURE = true;
-
 	constexpr int MAX_OBJECTS = 3;
 
+	const std::string MODEL_PATH = "models/source/kiu_1015162433_texture.glb";
 
 	const std::vector<char const*> validationLayers = {
 		"VK_LAYER_KHRONOS_validation"
@@ -93,6 +87,7 @@ namespace fluffy_fox::rendering
 	{
 	private:
 		Window& window;
+
 		vk::raii::Context context;
 		vk::raii::Instance instance = nullptr;
 		vk::raii::DebugUtilsMessengerEXT debugMessenger = nullptr;
@@ -273,46 +268,6 @@ namespace fluffy_fox::rendering
 			};
 			commandBuffers = vk::raii::CommandBuffers(Device::instance().logical(), allocInfo);
 			// commandBuffer = std::move(vk::raii::CommandBuffers(device, allocInfo).front());
-		}
-
-		std::pair<vk::raii::Buffer, vk::raii::DeviceMemory> createBuffer(vk::DeviceSize size, vk::BufferUsageFlags usage, vk::MemoryPropertyFlags properties)
-		{
-			vk::BufferCreateInfo bufferInfo {
-				.size = size,
-				.usage = usage,
-				.sharingMode = vk::SharingMode::eExclusive
-			};
-
-			vk::raii::Buffer buffer = vk::raii::Buffer(Device::instance().logical(), bufferInfo);
-			vk::MemoryRequirements memRequirements = buffer.getMemoryRequirements();
-
-			vk::MemoryAllocateInfo allocInfo = {
-				.allocationSize = memRequirements.size,
-				.memoryTypeIndex = findMemoryType(memRequirements.memoryTypeBits, properties)
-			};
-
-			vk::raii::DeviceMemory bufferMemory = vk::raii::DeviceMemory(Device::instance().logical(), allocInfo);
-			buffer.bindMemory(*bufferMemory, 0); // second parameter is the offset within the region of memory
-			return {
-				std::move(buffer),
-				std::move(bufferMemory)
-			};
-		}
-
-		uint32_t findMemoryType(uint32_t typeFilter, vk::MemoryPropertyFlags properties)
-		{
-			// selecting a specific heap "memoryHeaps" may increase performance
-			vk::PhysicalDeviceMemoryProperties memProperties = Device::instance().physical().getMemoryProperties();
-
-			for (uint32_t i = 0; i < memProperties.memoryTypeCount; i++)
-			{
-				if ((typeFilter & (1 << i)) && (memProperties.memoryTypes[i].propertyFlags & properties) == properties)
-				{
-					return i;
-				}
-			}
-
-			throw std::runtime_error("failed to find suitable memory type!");
 		}
 
 		void recordCommandBuffer(uint32_t frameIndex, uint32_t imageIndex)
@@ -670,6 +625,7 @@ namespace fluffy_fox::rendering
 			setupGameObjects();
 
 			createCommandBuffers();
+			// make renderer class that holds the sync objects, the command buffers, and the command pools
 			createSyncObjects();
 
 			// FIXME make exports unified in a single file

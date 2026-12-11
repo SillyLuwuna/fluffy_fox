@@ -123,7 +123,7 @@ namespace fluffy_fox::rendering
 		inline vk::SampleCountFlagBits msaa_sample_count() const { return msaa_sample_count_; }
 		inline vk::Format depth_format() const { return depth_format_; }
 
-		inline vk::raii::CommandPool& graphics_command_pool() { return graphics_command_pool_; }
+		inline vk::raii::CommandPool& graphics_command_pool() { return graphics_command_pool_; } // FIXME extract CommandPools to a class of it's own
 		vk::raii::CommandPool& single_time_commands_command_pool();
 		// TODO others
 
