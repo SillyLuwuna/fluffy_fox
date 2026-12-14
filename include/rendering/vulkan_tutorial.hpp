@@ -20,6 +20,7 @@
 #include "rendering/uniform_buffer.hpp"
 #include "rendering/descriptor_writer.hpp"
 #include "rendering/descriptor_allocator.hpp"
+#include "rendering/renderer.hpp"
 
 // TODO push constants
 // TODO instancing
@@ -32,7 +33,6 @@ namespace fluffy_fox::rendering
 {
 	constexpr uint32_t WIDTH = 800;
 	constexpr uint32_t HEIGHT = 600;
-	constexpr uint32_t MAX_FRAMES_IN_FLIGHT = 2;
 	constexpr int MAX_OBJECTS = 3;
 
 	const std::string MODEL_PATH = "models/source/kiu_1015162433_texture.glb";
@@ -99,7 +99,8 @@ namespace fluffy_fox::rendering
 		ResourceHandle<Mesh> mesh;
 		std::unique_ptr<DescriptorAllocator> descriptor_allocator;
 
-		std::vector<vk::raii::CommandBuffer> commandBuffers;
+		std::unique_ptr<Renderer> renderer;
+
 		std::vector<vk::raii::Semaphore> presentCompleteSemaphores;
 		std::vector<vk::raii::Semaphore> renderFinishedSemaphores;
 		std::vector<vk::raii::Fence> inFlightFences;
@@ -259,320 +260,6 @@ namespace fluffy_fox::rendering
 			}
 		}
 
-		void createCommandBuffers()
-		{
-			vk::CommandBufferAllocateInfo allocInfo {
-				.commandPool = Device::instance().graphics_command_pool(),
-				.level = vk::CommandBufferLevel::ePrimary,
-				.commandBufferCount = MAX_FRAMES_IN_FLIGHT
-			};
-			commandBuffers = vk::raii::CommandBuffers(Device::instance().logical(), allocInfo);
-			// commandBuffer = std::move(vk::raii::CommandBuffers(device, allocInfo).front());
-		}
-
-		void recordCommandBuffer(uint32_t frameIndex, uint32_t imageIndex)
-		{
-			vk::raii::CommandBuffer& commandBuffer = commandBuffers[frameIndex];
-			vk::CommandBufferBeginInfo beginInfo {};
-			commandBuffer.begin(beginInfo);
-
-			transition_image_layout(
-				commandBuffer,
-				swapchain->images()[imageIndex],
-				vk::ImageLayout::eUndefined,
-				vk::ImageLayout::eColorAttachmentOptimal,
-				{},
-				vk::AccessFlagBits2::eColorAttachmentWrite,
-				vk::PipelineStageFlagBits2::eColorAttachmentOutput,
-				vk::PipelineStageFlagBits2::eColorAttachmentOutput,
-				vk::ImageAspectFlagBits::eColor
-			);
-
-			transition_image_layout(
-				commandBuffer,
-				*swapchain->color().image,
-				vk::ImageLayout::eUndefined,
-				vk::ImageLayout::eColorAttachmentOptimal,
-				vk::AccessFlagBits2::eColorAttachmentWrite,
-				vk::AccessFlagBits2::eColorAttachmentWrite,
-				vk::PipelineStageFlagBits2::eColorAttachmentOutput,
-				vk::PipelineStageFlagBits2::eColorAttachmentOutput,
-				vk::ImageAspectFlagBits::eColor
-			);
-
-			transition_image_layout(
-				commandBuffer,
-				*swapchain->depth().image,
-				vk::ImageLayout::eUndefined,
-				vk::ImageLayout::eDepthAttachmentOptimal,
-				vk::AccessFlagBits2::eDepthStencilAttachmentWrite,
-				vk::AccessFlagBits2::eDepthStencilAttachmentWrite,
-				vk::PipelineStageFlagBits2::eEarlyFragmentTests | vk::PipelineStageFlagBits2::eLateFragmentTests,
-				vk::PipelineStageFlagBits2::eEarlyFragmentTests | vk::PipelineStageFlagBits2::eLateFragmentTests,
-				vk::ImageAspectFlagBits::eDepth
-			);
-
-			vk::ClearValue clearColor = vk::ClearColorValue(0.0f, 0.0f, 0.0f, 1.0f);
-			vk::ClearValue clearDepth = vk::ClearDepthStencilValue(1.0f, 0);
-
-			vk::RenderingAttachmentInfo colorAttachmentInfo = {
-				.imageView = swapchain->color().view,
-				.imageLayout = vk::ImageLayout::eColorAttachmentOptimal,
-				.resolveMode = vk::ResolveModeFlagBits::eAverage,
-				.resolveImageView = swapchain->image_views()[imageIndex],
-				.resolveImageLayout = vk::ImageLayout::eColorAttachmentOptimal,
-				.loadOp = vk::AttachmentLoadOp::eClear,
-				.storeOp = vk::AttachmentStoreOp::eStore,
-				.clearValue = clearColor
-			};
-
-			vk::RenderingAttachmentInfo depthAttachmentInfo = {
-				.imageView = swapchain->depth().view,
-				.imageLayout = vk::ImageLayout::eDepthAttachmentOptimal,
-				.loadOp = vk::AttachmentLoadOp::eClear,
-				.storeOp = vk::AttachmentStoreOp::eDontCare,
-				.clearValue = clearDepth
-			};
-
-			vk::RenderingInfo renderingInfo = {
-				.renderArea = {
-					.offset = {0, 0},
-					.extent = swapchain->extent()
-				},
-				.layerCount = 1,
-				.colorAttachmentCount = 1,
-				.pColorAttachments = &colorAttachmentInfo,
-				.pDepthAttachment = &depthAttachmentInfo
-			};
-
-			commandBuffer.beginRendering(renderingInfo);
-			commandBuffer.bindPipeline(vk::PipelineBindPoint::eGraphics, *pipeline->pipeline());
-
-			commandBuffer.bindVertexBuffers(0, *mesh->vertex_buffers()[0].buffer, {0}); // FIXME only for primitive 0, literally accepts an array
-			commandBuffer.bindIndexBuffer(mesh->geometry()[0].index_buffer(), 0, vk::IndexTypeValue<u32>::value); // FIXME only for primitive 0
-
-			vk::Viewport viewport {
-				.x = 0.0f,
-				// .y = 0.0f,
-				.y = static_cast<float>(swapchain->extent().height), // because of glm, to flip Y coordinate
-				.width = static_cast<float>(swapchain->extent().width),
-				.height = -static_cast<float>(swapchain->extent().height), // minus sign because of glm, which assumes Y coordinate is flipped
-				// .height = static_cast<float>(swapchain->extent().height),
-				.minDepth = 0.0f,
-				.maxDepth = 1.0f
-			};
-
-			vk::Rect2D scissor {
-				.offset = vk::Offset2D { 0, 0 },
-				.extent = swapchain->extent()
-			};
-
-			commandBuffer.setViewport(0, viewport);
-			commandBuffer.setScissor(0, scissor);
-
-			for (const auto& gameObject : gameObjects)
-			{
-				commandBuffer.bindDescriptorSets(
-					vk::PipelineBindPoint::eGraphics,
-					pipeline->layout(),
-					0,
-					*gameObject.descriptorSets[frameIndex],
-					nullptr
-				);
-
-				commandBuffer.drawIndexed(mesh->geometry()[0].index_count(), 1, 0, 0, 0); // FIXME only for primitive 0
-			}
-
-			commandBuffer.endRendering();
-
-
-			transition_image_layout(
-				commandBuffer,
-				swapchain->images()[imageIndex],
-				vk::ImageLayout::eColorAttachmentOptimal,
-				vk::ImageLayout::ePresentSrcKHR,
-				vk::AccessFlagBits2::eColorAttachmentWrite,
-				{},
-				vk::PipelineStageFlagBits2::eColorAttachmentOutput,
-				vk::PipelineStageFlagBits2::eBottomOfPipe,
-				vk::ImageAspectFlagBits::eColor
-			);
-
-			commandBuffer.end();
-		}
-
-		void transition_image_layout(
-			vk::raii::CommandBuffer& commandBuffer,
-			vk::Image image,
-			vk::ImageLayout old_layout,
-			vk::ImageLayout new_layout,
-			vk::AccessFlags2 src_access_mask,
-			vk::AccessFlags2 dst_access_mask,
-			vk::PipelineStageFlags2 src_stage_mask,
-			vk::PipelineStageFlags2 dst_stage_mask,
-			vk::ImageAspectFlags image_aspect_flags
-		)
-		{
-			vk::ImageMemoryBarrier2 barrier = {
-				.srcStageMask = src_stage_mask,
-				.srcAccessMask = src_access_mask,
-				.dstStageMask = dst_stage_mask,
-				.dstAccessMask = dst_access_mask,
-				.oldLayout = old_layout,
-				.newLayout = new_layout,
-				.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
-				.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
-				.image = image,
-				.subresourceRange = {
-					.aspectMask = image_aspect_flags,
-					.baseMipLevel = 0,
-					.levelCount = 1,
-					.baseArrayLayer = 0,
-					.layerCount = 1
-				}
-			};
-
-			vk::DependencyInfo dependency_info = {
-				.dependencyFlags = {},
-				.imageMemoryBarrierCount = 1,
-				.pImageMemoryBarriers = &barrier
-			};
-
-			commandBuffer.pipelineBarrier2(dependency_info);
-		}
-
-		void createSyncObjects()
-		{
-			assert(presentCompleteSemaphores.empty() && renderFinishedSemaphores.empty() && inFlightFences.empty());
-
-			for (size_t i = 0; i < swapchain->images().size(); i++)
-			{
-				renderFinishedSemaphores.emplace_back(Device::instance().logical(), vk::SemaphoreCreateInfo());
-			}
-
-			for (size_t i = 0; i < MAX_FRAMES_IN_FLIGHT; i++)
-			{
-				presentCompleteSemaphores.emplace_back(Device::instance().logical(), vk::SemaphoreCreateInfo());
-				inFlightFences.emplace_back(Device::instance().logical(), vk::FenceCreateInfo{.flags = vk::FenceCreateFlagBits::eSignaled});
-			}
-		}
-
-		void mainLoop()
-		{
-			while (!glfwWindowShouldClose(window.get_handle()))
-			{
-				glfwPollEvents();
-				drawFrame();
-			}
-
-			Device::instance().logical().waitIdle();
-		}
-
-		void drawFrame()
-		{
-			auto fenceResult = Device::instance().logical().waitForFences(*inFlightFences[frameIndex], true, std::numeric_limits<uint64_t>::max());
-			if (fenceResult != vk::Result::eSuccess)
-			{
-				throw std::runtime_error("failted to wait for fence!");
-			}
-
-			auto [result, imageIndex] = swapchain->swapchain().acquireNextImage(std::numeric_limits<uint64_t>::max(), *presentCompleteSemaphores[frameIndex], nullptr);
-
-			if (result == vk::Result::eErrorOutOfDateKHR)
-			{
-				framebufferResized = false;
-				recreateSwapChain();
-				return;
-			}
-			if (result != vk::Result::eSuccess && result != vk::Result::eSuboptimalKHR)
-			{
-				assert(result == vk::Result::eTimeout || result == vk::Result::eNotReady);
-				throw std::runtime_error("failed to acquire swapchain image!");
-			}
-
-			updateUniformBuffers(frameIndex);
-
-			Device::instance().logical().resetFences(*inFlightFences[frameIndex]);
-
-			commandBuffers[frameIndex].reset();
-			recordCommandBuffer(frameIndex, imageIndex);
-
-			vk::PipelineStageFlags waitDestinationStageMask(vk::PipelineStageFlagBits::eColorAttachmentOutput);
-			const vk::SubmitInfo submitInfo {
-				.waitSemaphoreCount = 1,
-				.pWaitSemaphores = &*presentCompleteSemaphores[frameIndex],
-				.pWaitDstStageMask = &waitDestinationStageMask,
-				.commandBufferCount = 1,
-				.pCommandBuffers = &*commandBuffers[frameIndex],
-				.signalSemaphoreCount = 1,
-				.pSignalSemaphores = &*renderFinishedSemaphores[imageIndex]
-			};
-
-			Device::instance().graphics().submit(submitInfo, *inFlightFences[frameIndex]); // TODO error handling
-
-			const vk::PresentInfoKHR presentInfoKHR {
-				.waitSemaphoreCount = 1,
-				.pWaitSemaphores = &*renderFinishedSemaphores[imageIndex],
-				.swapchainCount = 1,
-				.pSwapchains = &*swapchain->swapchain(),
-				.pImageIndices = &imageIndex,
-				.pResults = nullptr
-			};
-
-			result = Device::instance().graphics().presentKHR(presentInfoKHR);
-			if ((result == vk::Result::eSuboptimalKHR) || (result == vk::Result::eErrorOutOfDateKHR) || framebufferResized)
-			{
-				framebufferResized = false;
-				recreateSwapChain();
-			}
-			else
-			{
-				assert(result == vk::Result::eSuccess);
-			}
-
-			frameIndex = (frameIndex + 1) % MAX_FRAMES_IN_FLIGHT;
-		}
-
-		void updateUniformBuffers(int32_t frameIndex)
-		{
-			// using a UBO this way is not the most efficient way to pass frequently changing values to the shader.
-			// a more efficient way to pass a small buffer of data to shaders is "push constants".
-			static auto startTime = std::chrono::high_resolution_clock::now();
-			auto currentTime = std::chrono::high_resolution_clock::now();
-			float time = std::chrono::duration<float, std::chrono::seconds::period>(currentTime - startTime).count();
-
-			glm::mat4 view = glm::lookAt(glm::vec3(2.0f, 2.0f, 2.0f), glm::vec3(0.0f, 0.0f, 0.0f), glm::vec3(0.0f, 0.0f, 1.0f));
-			glm::mat4 proj = glm::perspective(glm::radians(45.0f), static_cast<float>(swapchain->extent().width) / static_cast<float>(swapchain->extent().height), 0.1f, 10.0f);
-
-			for (auto& gameObject : gameObjects)
-			{
-				// gameObject.rotation.y += 0.001f;
-
-				glm::mat4 initialRotation = glm::rotate(glm::mat4(1.0f), time * glm::radians(90.0f), glm::vec3(0.0f, 0.0f, 1.0f));
-				glm::mat4 model = gameObject.getModelMatrix() * initialRotation;
-
-				UniformBufferObject ubo {
-					.model = model,
-					.view = view,
-					.proj = proj
-				};
-
-				gameObject.uniformBuffers[frameIndex].set(ubo);
-			}
-		}
-
-		void recreateSwapChain()
-		{
-			window.block_while_minimized();
-
-			// slow, instead of waiting, just pass the old swapchain as oldSwapchain in the new swapchain
-			// and destroy the old swapchain as soon as we're finished using it
-			Device::instance().logical().waitIdle();
-
-			swapchain->recreate(window);
-			// check if valid
-		}
-
 		void framebufferResizeCallback(int , int )
 		{
 			framebufferResized = true;
@@ -589,6 +276,8 @@ namespace fluffy_fox::rendering
 	public:
 		VulkanTutorial(Window& window) : window(window)
 		{
+			u8 max_frames_in_flight = 2;
+
 			// FIXME load time
 			setWindowSettings();
 			createInstance();
@@ -618,17 +307,14 @@ namespace fluffy_fox::rendering
 			if (!mesh) { throw std::runtime_error("failed to load mesh!"); } // FIXME if this errors where it was erroring, the program freaks out
 
 			descriptor_allocator = std::make_unique<DescriptorAllocator>(
-				MAX_OBJECTS * MAX_FRAMES_IN_FLIGHT,
+				MAX_OBJECTS * max_frames_in_flight,
 				*pipeline
 			);
 
 			setupGameObjects();
 
-			createCommandBuffers();
-			// make renderer class that holds the sync objects, the command buffers, and the command pools
-			createSyncObjects();
-
-			// FIXME make exports unified in a single file
+			renderer = std::make_unique<Renderer>(max_frames_in_flight);
+			if (!renderer->is_valid()) { throw std::runtime_error("failed to create renderer!"); }
 		}
 
 		~VulkanTutorial()
@@ -639,7 +325,6 @@ namespace fluffy_fox::rendering
 
 			// FIXME
 			descriptor_allocator = nullptr;
-			commandBuffers.clear();
 			presentCompleteSemaphores.clear();
 			renderFinishedSemaphores.clear();
 			inFlightFences.clear();
@@ -654,7 +339,13 @@ namespace fluffy_fox::rendering
 
 		void run()
 		{
-			mainLoop();
+			while (!glfwWindowShouldClose(window.get_handle()))
+			{
+				glfwPollEvents();
+				renderer->draw();
+			}
+
+			Device::instance().logical().waitIdle();
 		}
 	};
 }

@@ -1,240 +1,320 @@
-// #include "rendering/renderer.hpp"
-// #include "rendering/window.hpp"
-// #include "spdlog/spdlog.h"
-// #include <iostream>
-//
-// using namespace fluffy_fox::rendering;
-//
-//
-// Renderer::Renderer() :
-// 	running_(false)
-// {
-// }
-//
-// Renderer::~Renderer()
-// {
-// 	stop();
-// }
-//
-// Renderer& Renderer::instance()
-// {
-// 	static Renderer instance;
-// 	return instance;
-// }
-//
-// bool Renderer::start(Window& window, RendererType type, bool vsync, uint16_t max_fps)
-// {
-// 	if (running_) return false;
-//
-// 	init_ = bgfx::Init();
-//
-// 	init_set_renderer(type);
-// 	if (!init_set_window(window))
-// 	{
-// 		spdlog::error("not a valid platform");
-// 		return false;
-// 	}
-//
-// 	init_set_resolution(window_->width(), window_->height());
-// 	init_set_vsync(vsync);
-//
-// 	set_target_fps(max_fps);
-//
-// 	if (!bgfx::init(init_))
-// 	{
-// 		spdlog::error("could not initialize bgfx");
-// 		return false;
-// 	}
-//
-// 	start_time_ = std::chrono::high_resolution_clock::now();
-// 	last_frame_time_ = start_time_;
-// 	stat_fps_cooldown_us_ = 1 * 1000000;
-// 	stat_fps_elapsed_ = 0;
-// 	stat_fps_elapsed_curr_ = 0;
-// 	frames_ = 0;
-// 	delta_t_correction_ = 0;
-// 	delta_t_us_ = 0;
-// 	delta_t_s_ = 0.0;
-//
-// 	running_ = true;
-//
-// 	window_->attach_renderer(*this);
-// 	// FIXME doesn't return true, blocks
-// 	window_->start_event_loop();
-// 	return true;
-// }
-//
-// void Renderer::init_set_vsync(bool value)
-// {
-// 	vsync_ = value;
-// 	if (value)
-// 	{
-// 		init_.resolution.reset = BGFX_RESET_VSYNC;
-// 	}
-// 	else
-// 	{
-// 		init_.resolution.reset = BGFX_RESET_NONE;
-// 	}
-// }
-//
-// bool Renderer::init_set_window(Window& window)
-// {
-// 	window_ = &window;
-// 	init_.platformData.nwh = window.get_platform_window();
-// 	init_.platformData.ndt = window.get_platform_display();
-// 	init_.platformData.type = window.is_wayland() ? bgfx::NativeWindowHandleType::Wayland : bgfx::NativeWindowHandleType::Default;
-//
-// 	return init_.platformData.nwh != nullptr;
-// }
-//
-// void Renderer::init_set_resolution(uint16_t width, uint16_t height)
-// {
-// 	init_.resolution.width = width;
-// 	init_.resolution.height = height;
-// }
-//
-// void Renderer::init_set_renderer(RendererType renderer)
-// {
-// 	init_.type = get_bgfx_renderertype(renderer);
-// }
-//
-// void Renderer::init_set_gpu(int8_t gpu_id)
-// {
-// 	// FIXME DOESN'T WORK
-// 	if (gpu_id < 0)
-// 	{
-// 		init_set_gpu_default();
-// 		return;
-// 	}
-//
-// 	GpuInstance gpu(gpu_id);
-// 	init_.deviceId = gpu.device_id();
-// 	init_.vendorId = gpu.vendor_id();
-// }
-//
-// void Renderer::init_set_gpu_default()
-// {
-// 	init_.deviceId = 0;
-// 	init_.vendorId = BGFX_PCI_ID_NONE;
-// }
-//
-//
-// bool Renderer::set_vsync(bool value)
-// {
-// 	bgfx::Init backup = init_;
-// 	init_set_vsync(value);
-// 	if (!restart())
-// 	{
-// 		spdlog::error("error setting vsync");
-// 		init_ = backup;
-// 		if (!restart())
-// 		{
-// 			spdlog::error("could not return to initial state");
-// 		}
-// 		return false;
-// 	}
-// 	return true;
-// }
-//
-// void Renderer::set_target_fps(uint16_t target)
-// {
-// 	target_fps_ = target;
-// }
-//
-// void Renderer::set_unlimited_fps()
-// {
-// 	target_fps_ = 0;
-// }
-//
-// bool Renderer::set_renderer(RendererType renderer)
-// {
-// 	bgfx::Init backup = init_;
-// 	init_set_renderer(renderer);
-// 	if (!restart())
-// 	{
-// 		spdlog::error("error setting renderer");
-// 		init_ = backup;
-// 		if (!restart())
-// 		{
-// 			spdlog::error("could not return to initial state");
-// 		}
-// 		return false;
-// 	}
-// 	return true;
-// }
-//
-// bool Renderer::set_gpu(int8_t gpu)
-// {
-// 	bgfx::Init backup = init_;
-// 	init_set_gpu(gpu);
-// 	if (!restart())
-// 	{
-// 		spdlog::error("error setting gpu");
-// 		init_ = backup;
-// 		if (!restart())
-// 		{
-// 			spdlog::error("could not return to initial state");
-// 		}
-// 		return false;
-// 	}
-// 	return true;
-// }
-//
-//
-// bgfx::RendererType::Enum Renderer::get_bgfx_renderertype(fluffy_fox::rendering::RendererType& rendertype)
-// {
-// 	switch (rendertype)
-// 	{
-// 		case Vulkan:
-// 			return bgfx::RendererType::Vulkan;
-// 			break;
-// 		case OpenGL:
-// 			return bgfx::RendererType::OpenGL;
-// 			break;
-// 		case OpenGLES:
-// 			return bgfx::RendererType::OpenGLES;
-// 			break;
-// 		case D3D11:
-// 			return bgfx::RendererType::Direct3D11;
-// 			break;
-// 		case D3D12:
-// 			return bgfx::RendererType::Direct3D12;
-// 			break;
-// 		case Metal:
-// 			return bgfx::RendererType::Metal;
-// 			break;
-// 		case WebGPU:
-// 			return bgfx::RendererType::WebGPU;
-// 			break;
-// 		case Auto:
-// 			return bgfx::RendererType::Count;
-// 			break;
-// 	}
-//
-// 	return bgfx::RendererType::Count;
-// }
-//
-// void Renderer::stop()
-// {
-// 	if (!running_) return;
-//
-// 	bgfx::shutdown();
-//
-// 	running_ = false;
-// 	window_->detach_renderer();
-// }
-//
-// bool Renderer::restart()
-// {
-// 	bgfx::shutdown();
-// 	if (!bgfx::init(init_))
-// 	{
-// 		spdlog::error("could not restart bgfx");
-// 		return false;
-// 	}
-// 	return true;
-// }
-//
+#include "rendering/renderer.hpp"
+#include "rendering/device.hpp"
+
+using namespace fluffy_fox::rendering;
+
+Renderer::Renderer(u8 max_frames_in_flight) :
+	max_frames_in_flight_(max_frames_in_flight),
+	curr_frame_(0),
+	commands_(create_commands(max_frames_in_flight)),
+	present_complete_semaphores_(create_present_complete_semaphores(swapchain_->images().size())),
+	render_finished_semaphores_(create_render_finished_semaphores(max_frames_in_flight)),
+	in_flight_fences_(create_in_flight_fences(max_frames_in_flight))
+{ }
+
+std::vector<Command> Renderer::create_commands(u8 max_frames_in_flight) const
+{
+	std::vector<Command> commands;
+	commands.reserve(max_frames_in_flight);
+
+	for (i8 i = 0; i < max_frames_in_flight; i++)
+	{
+		commands.emplace_back(Device::instance().graphics_command_pool());
+	}
+
+	return commands;
+}
+
+std::vector<vk::raii::Semaphore> Renderer::create_present_complete_semaphores(u64 swapchain_image_count)
+{
+	std::vector<vk::raii::Semaphore> semaphores;
+	semaphores.reserve(swapchain_image_count);
+
+	for (u64 i = 0; i < swapchain_image_count; i++)
+	{
+		semaphores.emplace_back(Device::instance().logical(), vk::SemaphoreCreateInfo());
+	}
+
+	return semaphores;
+}
+
+std::vector<vk::raii::Semaphore> Renderer::create_render_finished_semaphores(u8 max_frames_in_flight)
+{
+	std::vector<vk::raii::Semaphore> semaphores;
+	semaphores.reserve(max_frames_in_flight);
+
+	for (u64 i = 0; i < max_frames_in_flight; i++)
+	{
+		semaphores.emplace_back(Device::instance().logical(), vk::SemaphoreCreateInfo());
+	}
+
+	return semaphores;
+}
+
+std::vector<vk::raii::Fence> Renderer::create_in_flight_fences(u8 max_frames_in_flight)
+{
+	std::vector<vk::raii::Fence> fences;
+	fences.reserve(max_frames_in_flight);
+
+	vk::FenceCreateInfo fence_info {
+		.flags = vk::FenceCreateFlagBits::eSignaled
+	};
+
+	for (u64 i = 0; i < max_frames_in_flight; i++)
+	{
+		fences.emplace_back(Device::instance().logical(), fence_info);
+	}
+
+	return fences;
+}
+
+bool Renderer::is_valid() const
+{
+	return !commands_.empty();
+}
+
+bool Renderer::recreate_swapchain()
+{
+	window_.block_while_minimized();
+	// PERF slow, instead of waiting, just pass the old swapchain as oldSwapchain in the new swapchain
+	// and destroy the old swapchain as soon as we're finished using it
+	Device::instance().logical().waitIdle();
+	swapchain_->recreate(window_);
+	return swapchain_.is_valid();
+}
+
+void Renderer::record_command_buffer(u64 image_index)
+{
+	// TODO cleanup
+	Command& command = commands_[curr_frame_];
+	command.begin();
+
+	command.transition_image_layout(
+		*swapchain_->images()[image_index],
+		vk::ImageLayout::eUndefined,
+		vk::ImageLayout::eColorAttachmentOptimal,
+		{},
+		vk::AccessFlagBits2::eColorAttachmentWrite,
+		vk::PipelineStageFlagBits2::eColorAttachmentOutput,
+		vk::PipelineStageFlagBits2::eColorAttachmentOutput,
+		vk::ImageAspectFlagBits::eColor,
+		1
+	);
+
+	transition_image_layout(
+		*swapchain_->color().image,
+		vk::ImageLayout::eUndefined,
+		vk::ImageLayout::eColorAttachmentOptimal,
+		vk::AccessFlagBits2::eColorAttachmentWrite,
+		vk::AccessFlagBits2::eColorAttachmentWrite,
+		vk::PipelineStageFlagBits2::eColorAttachmentOutput,
+		vk::PipelineStageFlagBits2::eColorAttachmentOutput,
+		vk::ImageAspectFlagBits::eColor,
+		1
+	);
+
+	transition_image_layout(
+		*swapchain_->depth().image,
+		vk::ImageLayout::eUndefined,
+		vk::ImageLayout::eDepthAttachmentOptimal,
+		vk::AccessFlagBits2::eDepthStencilAttachmentWrite,
+		vk::AccessFlagBits2::eDepthStencilAttachmentWrite,
+		vk::PipelineStageFlagBits2::eEarlyFragmentTests | vk::PipelineStageFlagBits2::eLateFragmentTests,
+		vk::PipelineStageFlagBits2::eEarlyFragmentTests | vk::PipelineStageFlagBits2::eLateFragmentTests,
+		vk::ImageAspectFlagBits::eDepth,
+		1
+	);
+
+	vk::ClearValue clear_color = vk::ClearColorValue(0.0f, 0.0f, 0.0f, 1.0f);
+	vk::ClearValue clear_depth = vk::ClearDepthStencilValue(1.0f, 0);
+
+	vk::RenderingAttachmentInfo color_attachment_info = {
+		.imageView = swapchain_->color().view,
+		.imageLayout = vk::ImageLayout::eColorAttachmentOptimal,
+		.resolveMode = vk::ResolveModeFlagBits::eAverage,
+		.resolveImageView = swapchain_->image_views()[image_index],
+		.resolveImageLayout = vk::ImageLayout::eColorAttachmentOptimal,
+		.loadOp = vk::AttachmentLoadOp::eClear,
+		.storeOp = vk::AttachmentStoreOp::eStore,
+		.clearValue = clear_color
+	};
+
+	vk::RenderingAttachmentInfo depth_attachment_info = {
+		.imageView = swapchain_->depth().view,
+		.imageLayout = vk::ImageLayout::eDepthAttachmentOptimal,
+		.loadOp = vk::AttachmentLoadOp::eClear,
+		.storeOp = vk::AttachmentStoreOp::eDontCare,
+		.clearValue = clear_depth
+	};
+
+	vk::RenderingInfo rendering_info = {
+		.renderArea = {
+			.offset = {0, 0},
+			.extent = swapchain_->extent()
+		},
+		.layerCount = 1,
+		.colorAttachmentCount = 1,
+		.pColorAttachments = &color_attachment_info,
+		.pDepthAttachment = &depth_attachment_info
+	};
+
+	command.command_buffer().beginRendering(rendering_info);
+	command.command_buffer().bindPipeline(vk::PipelineBindPoint::eGraphics, *pipeline_->pipeline());
+
+	// TODO change mesh_ so that it can hold several meshes to be drawn
+	command.command_buffer().bindVertexBuffers(0, *mesh_->vertex_buffers()[0].buffer, {0}); // FIXME only for primitive 0, literally accepts an array
+	command.command_buffer().bindIndexBuffer(mesh_->geometry()[0].index_buffer(), 0, vk::IndexTypeValue<u32>::value); // FIXME only for primitive 0
+
+	vk::Viewport viewport {
+		.x = 0.0f,
+		// .y = 0.0f,
+		.y = static_cast<float>(swapchain_->extent().height), // because of glm, to flip Y coordinate
+		.width = static_cast<float>(swapchain_->extent().width),
+		.height = -static_cast<float>(swapchain_->extent().height), // minus sign because of glm, which assumes Y coordinate is flipped
+		// .height = static_cast<float>(swapchain->extent().height),
+		.minDepth = 0.0f,
+		.maxDepth = 1.0f
+	};
+
+	vk::Rect2D scissor {
+		.offset = vk::Offset2D { 0, 0 },
+		.extent = swapchain_->extent()
+	};
+
+	command.command_buffer().setViewport(0, viewport);
+	command.command_buffer().setScissor(0, scissor);
+
+	// TODO change from game object to more general approach
+	for (const auto& game_object : game_objects_)
+	{
+		command.command_buffer().bindDescriptorSets(
+			vk::PipelineBindPoint::eGraphics,
+			pipeline_->layout(),
+			0,
+			*game_object.descriptorSets[curr_frame_],
+			nullptr
+		);
+
+		command.command_buffer().drawIndexed(mesh_->geometry()[0].index_count(), 1, 0, 0, 0); // FIXME only for primitive 0
+	}
+
+	command.command_buffer().endRendering();
+
+
+	command.transition_image_layout(
+		swapchain->images()[image_index],
+		vk::ImageLayout::eColorAttachmentOptimal,
+		vk::ImageLayout::ePresentSrcKHR,
+		vk::AccessFlagBits2::eColorAttachmentWrite,
+		{},
+		vk::PipelineStageFlagBits2::eColorAttachmentOutput,
+		vk::PipelineStageFlagBits2::eBottomOfPipe,
+		vk::ImageAspectFlagBits::eColor,
+		1
+	);
+
+	command.end();
+}
+
+void update_uniform_buffers()
+{
+	// FIXME change variable names and make it into a working function
+
+	// PERF using a UBO this way is not the most efficient way to pass frequently changing values to the shader.
+	// a more efficient way to pass a small buffer of data to shaders is "push constants".
+	static auto startTime = std::chrono::high_resolution_clock::now();
+	auto currentTime = std::chrono::high_resolution_clock::now();
+	float time = std::chrono::duration<float, std::chrono::seconds::period>(currentTime - startTime).count();
+
+	glm::mat4 view = glm::lookAt(glm::vec3(2.0f, 2.0f, 2.0f), glm::vec3(0.0f, 0.0f, 0.0f), glm::vec3(0.0f, 0.0f, 1.0f));
+	glm::mat4 proj = glm::perspective(glm::radians(45.0f), static_cast<float>(swapchain->extent().width) / static_cast<float>(swapchain->extent().height), 0.1f, 10.0f);
+
+	for (auto& gameObject : gameObjects)
+	{
+		// gameObject.rotation.y += 0.001f;
+
+		glm::mat4 initialRotation = glm::rotate(glm::mat4(1.0f), time * glm::radians(90.0f), glm::vec3(0.0f, 0.0f, 1.0f));
+		glm::mat4 model = gameObject.getModelMatrix() * initialRotation;
+
+		UniformBufferObject ubo {
+			.model = model,
+			.view = view,
+			.proj = proj
+		};
+
+		gameObject.uniformBuffers[frameIndex].set(ubo);
+	}
+}
+
+bool Renderer::draw()
+{
+	auto fence_result = Device::instance().logical().waitForFences(
+		*in_flight_fences_[curr_frame_],
+		true,
+		std::numeric_limits<u64>::max()
+	);
+	if (fence_result != vk::Result::eSuccess) return false;
+
+	auto [result, image_index] = swapchain_->swapchain().acquireNextImage(
+		std::numeric_limits<u64>::max(),
+		present_complete_semaphores_[curr_frame_],
+		nullptr
+	);
+	if (result == vk::Result::eErrorOutOfDateKHR)
+	{
+		framebuffer_resized = false;
+		return recreate_swapchain();
+	}
+	else if (result != vk::Result::eSuccess && result != vk::Result::eSuboptimalKHR)
+	{
+		return false;
+	}
+
+	update_uniform_buffers(); // TODO make function that can dynamically update uniform buffers
+
+	Device::instance().logical().resetFences(*in_flight_fences_[curr_frame_]);
+
+	commands_[curr_frame_].command_buffer().reset();
+	record_command_buffer(image_index);
+
+	vk::PipelineStageFlags wait_destination_stage_mask(vk::PipelineStageFlagBits::eColorAttachmentOutput);
+	const vk::SubmitInfo submit_info {
+		.waitSemaphoreCount = 1,
+		.pWaitSemaphores = &*present_complete_semaphores_[curr_frame_],
+		.pWaitDstStageMask = &wait_destination_stage_mask,
+		.commandBufferCount = 1,
+		.pCommandBuffers = &*commands_[curr_frame_].command_buffer(),
+		.signalSemaphoreCount = 1,
+		.pSignalSemaphores = &*render_finished_semaphores_[image_index]
+	};
+
+	Device::instance().graphics().submit(submit_info, *in_flight_fences_[curr_frame_]);
+
+	const vk::PresentInfoKHR present_info_khr {
+		.waitSemaphoreCount = 1,
+		.pWaitSemaphores = &*render_finished_semaphores_[image_index],
+		.swapchainCount = 1,
+		.pSwapchains = &*swapchain->swapchain(),
+		.pImageIndices = &image_index,
+		.pResults = nullptr
+	};
+
+	result = Device::instance().graphics().presentKHR(present_info_khr);
+	if ((result == vk::Result::eSuboptimalKHR) || (result == vk::Result::eErrorOutOfDateKHR) || framebuffer_resized)
+	{
+		framebuffer_resized = false;
+		if (!recreate_swapchain()) return false;
+	}
+	else if (result != vk::Result::eSuccess)
+	{
+		return false;
+	}
+
+	curr_frame_ = (curr_frame_ + 1) % max_frames_in_flight_;
+
+	return true;
+}
+
 // void Renderer::render_frame()
 // {
 // // FIXME doesn't actually cap fps correctly, setting higher fps makes the program have more fps under limit
@@ -242,7 +322,11 @@
 // 	uint64_t delta_us = std::chrono::duration_cast<std::chrono::microseconds>(frame_start_time - last_frame_time_).count();
 // 	last_frame_time_ = frame_start_time;
 //
-// 	// call update with delta time
+// 	// call update with delta time_buffers_
+//
+// 	stat_fps_elapsed_ += delta_us;
+// 	stat_fps_elapsed_curr_ += delta_us;
+// 	if (stat_fps_elapsed_ >= stat_fps_cooldown_us_)
 //
 // 	stat_fps_elapsed_ += delta_us;
 // 	stat_fps_elapsed_curr_ += delta_us;

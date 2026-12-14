@@ -5,6 +5,7 @@
 #include "rendering/device.hpp"
 #include "rendering/image.hpp"
 #include "rendering/single_time_command.hpp"
+#include "rendering/vulkan_image.hpp"
 #include <iostream>
 #define VULKAN_HPP_NO_STRUCT_CONSTRUCTORS
 #include <vulkan/vulkan_raii.hpp>
@@ -99,26 +100,7 @@ namespace fluffy_fox::rendering
 			vk::raii::DeviceMemory memory = alloc(mem_requirements, mem_properties);
 			image.bindMemory(memory, 0);
 
-			vk::ImageViewCreateInfo view_info {
-				.image = image,
-				.viewType = vk::ImageViewType::e2D,
-				.format = format,
-				.components = {
-					vk::ComponentSwizzle::eIdentity,
-					vk::ComponentSwizzle::eIdentity,
-					vk::ComponentSwizzle::eIdentity,
-					vk::ComponentSwizzle::eIdentity
-				},
-				.subresourceRange = {
-					.aspectMask = aspect,
-					.baseMipLevel = 0,
-					.levelCount = mip_levels,
-					.baseArrayLayer = 0,
-					.layerCount = 1,
-				}
-			};
-
-			vk::raii::ImageView image_view(Device::instance().logical(), view_info);
+			vk::raii::ImageView image_view = vulkan_image::create_image_view(image, format, aspect, mip_levels);
 
 			return {
 				.image = std::move(image),
@@ -159,7 +141,7 @@ namespace fluffy_fox::rendering
 
 			SingleTimeCommand single_time_command;
 			single_time_command.copy_buffer(dst_buffer, staging_buffer, buffer_size);
-			single_time_command.end();
+			single_time_command.submit();
 
 			return dst_buffer;
 		}
@@ -190,14 +172,20 @@ namespace fluffy_fox::rendering
 
 			SingleTimeCommand command;
 			command.transition_image_layout(
-				gpu_image,
+				*gpu_image.image,
 				vk::ImageLayout::eUndefined,
-				vk::ImageLayout::eTransferDstOptimal
+				vk::ImageLayout::eTransferDstOptimal,
+				{},
+				vk::AccessFlagBits2::eTransferWrite,
+				vk::PipelineStageFlagBits2::eTopOfPipe,
+				vk::PipelineStageFlagBits2::eTransfer,
+				vk::ImageAspectFlagBits::eColor,
+				gpu_image.mip_levels
 			);
 			command.copy_buffer_to_image(staging, gpu_image);
 			// FIXME (this isn't obvious) transitioned to eShaderReadOnlyOptimal while generating mipmaps
 			command.generate_mipmaps(gpu_image);
-			command.end();
+			command.submit();
 
 			return gpu_image;
 		}

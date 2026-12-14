@@ -14,17 +14,18 @@ namespace fluffy_fox::rendering
 {
 	class Command
 	{
-	private:
+	protected:
 		vk::raii::CommandBuffer command_buffer_;
 
+	private:
 		vk::raii::CommandBuffer create_command_buffer(
-			vk::raii::CommandPool& command_pool,
-			bool one_time
+			vk::raii::CommandPool& command_pool
 		);
 
 	public:
-		Command(vk::raii::CommandPool& command_pool, bool one_time = false);
+		Command(vk::raii::CommandPool& command_pool);
 		virtual ~Command();
+		Command(Command&& other);
 
 		inline vk::raii::CommandBuffer& command_buffer() { return command_buffer_; }
 
@@ -36,14 +37,21 @@ namespace fluffy_fox::rendering
 
 		void copy_buffer_to_image(const GpuBuffer& buffer, GpuImage& image);
 
-		bool transition_image_layout(
-			const GpuImage& image,
+		void transition_image_layout(
+			vk::Image image,
 			vk::ImageLayout old_layout,
-			vk::ImageLayout new_layout
+			vk::ImageLayout new_layout,
+			vk::AccessFlags2 src_access_mask,
+			vk::AccessFlags2 dst_access_mask,
+			vk::PipelineStageFlags2 src_stage_mask,
+			vk::PipelineStageFlags2 dst_stage_mask,
+			vk::ImageAspectFlags image_aspect_flags,
+			u32 mip_levels
 		);
 
 		void generate_mipmaps(GpuImage& image);
 
-		void end(); // FIXME remove
+		void begin();
+		void end();
 	};
 }

@@ -1,14 +1,12 @@
 #include "rendering/command.hpp"
-#include <iostream>
 using namespace fluffy_fox::rendering;
 
-Command::Command(vk::raii::CommandPool& command_pool, bool one_time) :
-	command_buffer_(create_command_buffer(command_pool, one_time))
+Command::Command(vk::raii::CommandPool& command_pool) :
+	command_buffer_(create_command_buffer(command_pool))
 { }
 
 vk::raii::CommandBuffer Command::create_command_buffer(
-	vk::raii::CommandPool& command_pool,
-	bool one_time
+	vk::raii::CommandPool& command_pool
 )
 {
 	vk::CommandBufferAllocateInfo alloc_info {
@@ -21,31 +19,16 @@ vk::raii::CommandBuffer Command::create_command_buffer(
 		vk::raii::CommandBuffers(Device::instance().logical(), alloc_info).front()
 	);
 
-	vk::CommandBufferBeginInfo begin_info {};
-
-	if (one_time)
-	{
-		begin_info.flags = vk::CommandBufferUsageFlagBits::eOneTimeSubmit;
-	}
-
-	command_buffer.begin(begin_info);
-
 	return command_buffer;
 }
 
 Command::~Command()
 {
-	// command_buffer_.end();
-	//
-	// vk::SubmitInfo submit_info {
-	// 	.commandBufferCount = 1,
-	// 	.pCommandBuffers = &*command_buffer_
-	// };
-	//
-	// Device::instance().single_time_commands().submit(submit_info, nullptr);
-	// // FIXME might not be the best idea to wait idle on every command...
-	// Device::instance().single_time_commands().waitIdle();
 }
+
+Command::Command(Command&& other) :
+	command_buffer_(std::move(other.command_buffer_))
+{ }
 
 void Command::copy_buffer(
 	GpuBuffer& dst_buffer,
@@ -86,61 +69,44 @@ void Command::copy_buffer_to_image(const GpuBuffer& buffer, GpuImage& image)
 }
 
 // returns if the transition was supported
-bool Command::transition_image_layout(
-	const GpuImage& image,
+void Command::transition_image_layout(
+	vk::Image image,
 	vk::ImageLayout old_layout,
-	vk::ImageLayout new_layout
+	vk::ImageLayout new_layout,
+	vk::AccessFlags2 src_access_mask,
+	vk::AccessFlags2 dst_access_mask,
+	vk::PipelineStageFlags2 src_stage_mask,
+	vk::PipelineStageFlags2 dst_stage_mask,
+	vk::ImageAspectFlags image_aspect_flags,
+	u32 mip_levels
 )
 {
-	vk::ImageMemoryBarrier barrier {
+	vk::ImageMemoryBarrier2 barrier {
+		.srcStageMask = src_stage_mask,
+		.srcAccessMask = src_access_mask,
+		.dstStageMask = dst_stage_mask,
+		.dstAccessMask = dst_access_mask,
 		.oldLayout = old_layout,
 		.newLayout = new_layout,
 		.srcQueueFamilyIndex = vk::QueueFamilyIgnored,
 		.dstQueueFamilyIndex = vk::QueueFamilyIgnored,
-		.image = image.image,
+		.image = image,
 		.subresourceRange = {
-			.aspectMask = vk::ImageAspectFlagBits::eColor,
-			.levelCount = image.mip_levels,
+			.aspectMask = image_aspect_flags,
+			.baseMipLevel = 0,
+			.levelCount = mip_levels,
+			.baseArrayLayer = 0,
 			.layerCount = 1
 		}
 	};
 
-	vk::PipelineStageFlags source_stage;
-	vk::PipelineStageFlags destination_stage;
+	vk::DependencyInfo dependency_info {
+		.dependencyFlags = {},
+		.imageMemoryBarrierCount = 1,
+		.pImageMemoryBarriers = &barrier
+	};
 
-	if (old_layout == vk::ImageLayout::eUndefined &&
-		new_layout == vk::ImageLayout::eTransferDstOptimal)
-	{
-		barrier.srcAccessMask = {};
-		barrier.dstAccessMask = vk::AccessFlagBits::eTransferWrite;
-
-		source_stage = vk::PipelineStageFlagBits::eTopOfPipe;
-		destination_stage = vk::PipelineStageFlagBits::eTransfer;
-	}
-	else if (old_layout == vk::ImageLayout::eTransferDstOptimal &&
-			new_layout == vk::ImageLayout::eShaderReadOnlyOptimal)
-	{
-		barrier.srcAccessMask = vk::AccessFlagBits::eTransferWrite;
-		barrier.dstAccessMask = vk::AccessFlagBits::eShaderRead;
-
-		source_stage = vk::PipelineStageFlagBits::eTransfer;
-		destination_stage = vk::PipelineStageFlagBits::eFragmentShader;
-	}
-	else
-	{
-		return false;
-	}
-
-	command_buffer_.pipelineBarrier(
-		source_stage,
-		destination_stage,
-		{},
-		nullptr,
-		nullptr,
-		barrier
-	);
-
-	return true;
+	command_buffer_.pipelineBarrier2(dependency_info);
 }
 
 void Command::generate_mipmaps(GpuImage& image)
@@ -266,16 +232,13 @@ void Command::generate_mipmaps(GpuImage& image)
 
 }
 
+void Command::begin()
+{
+	vk::CommandBufferBeginInfo begin_info {};
+	command_buffer_.begin(begin_info);
+}
+
 void Command::end()
 {
 	command_buffer_.end();
-
-	vk::SubmitInfo submit_info {
-		.commandBufferCount = 1,
-		.pCommandBuffers = &*command_buffer_
-	};
-
-	Device::instance().single_time_commands().submit(submit_info, nullptr);
-	// FIXME might not be the best idea to wait idle on every command...
-	Device::instance().single_time_commands().waitIdle();
 }
