@@ -15,6 +15,7 @@
 #include <chrono>
 
 #include "rendering/window.hpp"
+#include "rendering/instance.hpp"
 #include "rendering/device.hpp"
 #include "rendering/pipeline.hpp"
 #include "rendering/uniform_buffer.hpp"
@@ -88,139 +89,23 @@ namespace fluffy_fox::rendering
 	private:
 		Window& window;
 
-		vk::raii::Context context;
-		vk::raii::Instance instance = nullptr;
-		vk::raii::DebugUtilsMessengerEXT debugMessenger = nullptr;
-
+		std::unique_ptr<Instance> instance;
 		std::unique_ptr<ResourceManager> resource_manager;
 		vk::raii::SurfaceKHR surface = nullptr; // FIXME
 		std::unique_ptr<Swapchain> swapchain;
 		std::unique_ptr<Pipeline> pipeline;
 		ResourceHandle<Mesh> mesh;
 		std::unique_ptr<DescriptorAllocator> descriptor_allocator;
-
 		std::unique_ptr<Renderer> renderer;
-
-		std::vector<vk::raii::Semaphore> presentCompleteSemaphores;
-		std::vector<vk::raii::Semaphore> renderFinishedSemaphores;
-		std::vector<vk::raii::Fence> inFlightFences;
-		uint32_t frameIndex = 0;
 
 		bool framebufferResized = false;
 
 		std::vector<GameObject> gameObjects;
 
-		static VKAPI_ATTR vk::Bool32 VKAPI_CALL debugCallback(
-			vk::DebugUtilsMessageSeverityFlagBitsEXT, // severity
-			vk::DebugUtilsMessageTypeFlagsEXT type,
-			const vk::DebugUtilsMessengerCallbackDataEXT* pCallbackData,
-			void* // pUserData
-		)
-		{
-			std::cerr << "validation layer: type " << to_string(type) << " msg: " << pCallbackData->pMessage << std::endl;
-			return vk::False;
-		}
-
 		void setWindowSettings()
 		{
 			window.resize_event().subscribe(&VulkanTutorial::framebufferResizeCallback, this);
 			window.focus_event().subscribe(&VulkanTutorial::onFocusEvent, this);
-		}
-
-		void setupDebugMessenger()
-		{
-			if constexpr (!enableValidationLayers) return;
-
-			vk::DebugUtilsMessageSeverityFlagsEXT severityFlags(
-				vk::DebugUtilsMessageSeverityFlagBitsEXT::eWarning |
-				vk::DebugUtilsMessageSeverityFlagBitsEXT::eError
-			);
-
-			vk::DebugUtilsMessageTypeFlagsEXT messageTypeFlags(
-				vk::DebugUtilsMessageTypeFlagBitsEXT::eGeneral |
-				vk::DebugUtilsMessageTypeFlagBitsEXT::ePerformance |
-				vk::DebugUtilsMessageTypeFlagBitsEXT::eValidation
-			);
-
-			vk::DebugUtilsMessengerCreateInfoEXT debugUtilsMessengerCreateInfoEXT {
-				.messageSeverity = severityFlags,
-				.messageType = messageTypeFlags,
-				.pfnUserCallback = &debugCallback
-			};
-
-			debugMessenger = instance.createDebugUtilsMessengerEXT(debugUtilsMessengerCreateInfoEXT);
-		}
-
-		std::vector<const char *> getRequiredInstanceExtensions()
-		{
-			uint32_t glfwExtensionCount = 0;
-			const char** glfwExtensions = glfwGetRequiredInstanceExtensions(&glfwExtensionCount);
-
-			std::vector extensions(glfwExtensions, glfwExtensions + glfwExtensionCount);
-
-			if constexpr (enableValidationLayers)
-			{
-				extensions.push_back(vk::EXTDebugUtilsExtensionName);
-			}
-
-			return extensions;
-		}
-
-		void createInstance()
-		{
-			constexpr vk::ApplicationInfo appInfo
-			{
-				.pApplicationName = "Vulkan Tutorial",
-				.applicationVersion = VK_MAKE_VERSION(1, 0, 0),
-				.pEngineName = "No Engine",
-				.engineVersion = VK_MAKE_VERSION(1, 0, 0),
-				.apiVersion = vk::ApiVersion14
-			};
-
-			std::vector<char const *> requiredLayers;
-			if constexpr (enableValidationLayers)
-			{
-				requiredLayers.assign(validationLayers.begin(), validationLayers.end());
-			}
-
-			auto layerProperties = context.enumerateInstanceLayerProperties();
-			auto unsupportedLayerIt = std::ranges::find_if(requiredLayers,
-				[&layerProperties](auto const &requiredLayer) {
-					return std::ranges::none_of(layerProperties,
-						[requiredLayer](auto const &layerProperty) { return strcmp(layerProperty.layerName, requiredLayer) == 0; });
-			});
-
-			if (unsupportedLayerIt != requiredLayers.end())
-			{
-				throw std::runtime_error("Required layer not supported: " + std::string(*unsupportedLayerIt));
-			}
-
-			std::vector<const char *> requiredExtensions = getRequiredInstanceExtensions();
-			auto extensionProperties = context.enumerateInstanceExtensionProperties(); // available extensions
-
-			for (uint32_t i = 0; i < requiredExtensions.size(); i++)
-			{
-				if (std::ranges::none_of(extensionProperties,
-					[glfwExtension = requiredExtensions[i]](auto const& extensionProperty)
-					{
-						return strcmp(extensionProperty.extensionName, glfwExtension) == 0;
-					}
-				))
-				{
-					throw std::runtime_error("Required extension not supported: " + std::string(requiredExtensions[i]));
-				}
-			}
-
-			vk::InstanceCreateInfo createInfo
-			{
-				.pApplicationInfo = &appInfo,
-				.enabledLayerCount = static_cast<uint32_t>(requiredLayers.size()),
-				.ppEnabledLayerNames = requiredLayers.data(),
-				.enabledExtensionCount = static_cast<uint32_t>(requiredExtensions.size()),
-				.ppEnabledExtensionNames = requiredExtensions.data()
-			};
-
-			instance = vk::raii::Instance(context, createInfo); // TODO check for errors
 		}
 
 		void setupGameObjects()
@@ -280,8 +165,8 @@ namespace fluffy_fox::rendering
 
 			// FIXME load time
 			setWindowSettings();
-			createInstance();
-			setupDebugMessenger();
+			instance = std::make_unique<Instance>("demo", Instance::make_version(0, 1, 0), true);
+			if (!instance->is_valid()) { throw std::runtime_error("failed to create instance!"); }
 
 			// FIXME the vulkan instance should be the singleton
 			// Device shouldn't be a singleton, it should be
@@ -291,9 +176,9 @@ namespace fluffy_fox::rendering
 			resource_manager = std::make_unique<ResourceManager>();
 
 			// TODO make an overarching base class for render components, which has is_valid() method
-			if (!window.create_surface(instance)) { throw std::runtime_error("failed to create window surface!"); }
+			if (!window.create_surface(instance->instance())) { throw std::runtime_error("failed to create window surface!"); }
 
-			Device::create(instance, *window.surface());
+			Device::create(instance->instance(), *window.surface());
 			if (!Device::instance().is_valid()) { throw std::runtime_error("failed to create device!"); }
 
 			swapchain = std::make_unique<Swapchain>(window);
@@ -325,9 +210,6 @@ namespace fluffy_fox::rendering
 
 			// FIXME
 			descriptor_allocator = nullptr;
-			presentCompleteSemaphores.clear();
-			renderFinishedSemaphores.clear();
-			inFlightFences.clear();
 			mesh = nullptr;
 			pipeline = nullptr;
 			swapchain = nullptr;

@@ -8,6 +8,7 @@
 using namespace fluff::types;
 
 
+// TODO tie it to a class, not standalone like this.
 namespace fluffy_fox::rendering::vulkan_image
 {
 	// FIXME put in the actual Image class
