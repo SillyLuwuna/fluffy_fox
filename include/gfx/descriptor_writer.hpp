@@ -1,7 +1,7 @@
 #pragma once
 
 #include "engine/resources/texture.hpp"
-#include "rendering/uniform_buffer.hpp"
+#include "gfx/uniform_buffer.hpp"
 #include <deque>
 #define VULKAN_HPP_NO_STRUCT_CONSTRUCTORS
 #include <vulkan/vulkan_raii.hpp>
@@ -9,7 +9,7 @@
 #include <fluff/types.hpp>
 using namespace fluff::types;
 
-namespace fluffy_fox::rendering
+namespace fluffy_fox::gfx
 {
 	class DescriptorWriter
 	{
@@ -49,7 +49,7 @@ namespace fluffy_fox::rendering
 			return *this;
 		}
 
-		void update(vk::raii::DescriptorSet& set)
+		void update(const Device& device, vk::raii::DescriptorSet& set)
 		{
 			for (vk::WriteDescriptorSet& write : writes_)
 			{
@@ -57,7 +57,7 @@ namespace fluffy_fox::rendering
 				write.dstArrayElement = 0;
 			}
 
-			Device::instance().logical().updateDescriptorSets(writes_, {});
+			device.logical().updateDescriptorSets(writes_, {});
 		}
 	};
 }

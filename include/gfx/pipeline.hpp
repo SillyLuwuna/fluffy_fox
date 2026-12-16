@@ -2,8 +2,8 @@
 
 #include "engine/resource_manager.hpp"
 #include "engine/resources/shader.hpp"
-#include "rendering/device.hpp"
-#include "rendering/swapchain.hpp"
+#include "gfx/device.hpp"
+#include "gfx/swapchain.hpp"
 #define VULKAN_HPP_NO_STRUCT_CONSTRUCTORS
 #include <vulkan/vulkan_raii.hpp>
 
@@ -11,7 +11,7 @@
 using namespace fluff::types;
 
 
-namespace fluffy_fox::rendering
+namespace fluffy_fox::gfx
 {
 	class Pipeline
 	{
@@ -21,12 +21,13 @@ namespace fluffy_fox::rendering
 		vk::raii::PipelineLayout pipeline_layout_;
 		vk::raii::Pipeline pipeline_;
 
-		vk::raii::DescriptorSetLayout create_descriptor_set_layout() const;
+		vk::raii::DescriptorSetLayout create_descriptor_set_layout(const Device& device) const;
 		std::vector<vk::DescriptorSetLayoutBinding> get_descriptor_set_layout_bindings() const;
 
-		vk::raii::PipelineLayout create_pipeline_layout() const;
+		vk::raii::PipelineLayout create_pipeline_layout(const Device& device) const;
 
 		vk::raii::Pipeline create_graphics_pipeline(
+			const Device& device,
 			ResourceHandle<Shader>& shader,
 			const Swapchain& swapchain
 		) const;
@@ -49,7 +50,7 @@ namespace fluffy_fox::rendering
 		vk::PipelineInputAssemblyStateCreateInfo get_input_assembly() const;
 		vk::PipelineViewportStateCreateInfo get_viewport_state() const;
 		vk::PipelineRasterizationStateCreateInfo get_rasterizer() const;
-		vk::PipelineMultisampleStateCreateInfo get_multisampler() const;
+		vk::PipelineMultisampleStateCreateInfo get_multisampler(const Device& device) const;
 		vk::PipelineDepthStencilStateCreateInfo get_depth_stencil() const;
 		vk::PipelineColorBlendAttachmentState get_color_blend_attachment() const;
 
@@ -58,11 +59,13 @@ namespace fluffy_fox::rendering
 		) const;
 
 		vk::PipelineRenderingCreateInfo get_pipeline_rendering_create_info(
+			const Device& device,
 			const Swapchain& swapchain
 		) const;
 
 	public:
 		Pipeline(
+			const Device& device,
 			ResourceHandle<Shader>& shader,
 			const Swapchain& swapchain
 		);

@@ -1,9 +1,9 @@
 #include <fluff/events.hpp>
 
-#include "rendering/window.hpp"
+#include "gfx/window.hpp"
 #include "core/log.hpp"
 
-using namespace fluffy_fox::rendering;
+using namespace fluffy_fox::gfx;
 
 Window::Window(const std::string& name, i32 width, i32 height) :
 	width_(width),
@@ -136,7 +136,7 @@ std::vector<std::string> Window::get_required_extensions()
 }
 
 // returns nullptr when surface
-bool Window::create_surface(vk::raii::Instance& vulkan_instance)
+bool Window::create_surface(Instance& vulkan_instance)
 {
 	if (surface_ != nullptr)
 	{
@@ -145,11 +145,11 @@ bool Window::create_surface(vk::raii::Instance& vulkan_instance)
 	}
 
 	VkSurfaceKHR surface;
-	bool success = glfwCreateWindowSurface(*vulkan_instance, window_, nullptr, &surface) == 0;
+	bool success = glfwCreateWindowSurface(*vulkan_instance.instance(), window_, nullptr, &surface) == 0;
 
 	if (success)
 	{
-		surface_ = vk::raii::SurfaceKHR(vulkan_instance, surface);
+		surface_ = vk::raii::SurfaceKHR(vulkan_instance.instance(), surface);
 	}
 
 	return success;

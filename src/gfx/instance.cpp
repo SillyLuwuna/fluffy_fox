@@ -1,11 +1,11 @@
-#include "rendering/instance.hpp"
+#include "gfx/instance.hpp"
 #include "core/log.hpp"
 
 #include <iostream>
 #define GLFW_INCLUDE_VULKAN
 #include <GLFW/glfw3.h>
 
-using namespace fluffy_fox::rendering;
+using namespace fluffy_fox::gfx;
 
 Instance::Instance(const std::string& app_name, Version version, bool enable_validation_layers) :
 	instance_(create_instance(app_name, version, enable_validation_layers)),

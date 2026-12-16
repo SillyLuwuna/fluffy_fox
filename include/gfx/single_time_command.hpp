@@ -1,7 +1,7 @@
 #pragma once
 
-#include "rendering/command.hpp"
-#include "rendering/device.hpp"
+#include "gfx/command.hpp"
+#include "gfx/device.hpp"
 
 #define VULKAN_HPP_NO_STRUCT_CONSTRUCTORS
 #include <vulkan/vulkan_raii.hpp>
@@ -9,7 +9,7 @@
 #include <fluff/types.hpp>
 using namespace fluff::types;
 
-namespace fluffy_fox::rendering
+namespace fluffy_fox::gfx
 {
 	class SingleTimeCommand : public Command
 	{
@@ -17,7 +17,7 @@ namespace fluffy_fox::rendering
 	// vk::CommandPoolCreateFlagBits::eTransient would be needed in command pool generation, in that case.
 	// PERF we can use vk::raii::waitForFences instead if we want to schedule multiple transfers simultaneously
 	public:
-		SingleTimeCommand() : Command(Device::instance().single_time_commands_command_pool())
+		SingleTimeCommand(const Device& device) : Command(device, device.single_time_commands_command_pool())
 		{
 
 			vk::CommandBufferBeginInfo begin_info {
@@ -35,9 +35,9 @@ namespace fluffy_fox::rendering
 				.pCommandBuffers = &*command_buffer_
 			};
 
-			Device::instance().single_time_commands().submit(submit_info, nullptr);
+			device_.single_time_commands().submit(submit_info, nullptr);
 			// FIXME might not be the best idea to wait idle on every command...
-			Device::instance().single_time_commands().waitIdle();
+			device_.single_time_commands().waitIdle();
 		}
 	};
 }

@@ -1,21 +1,20 @@
 #pragma once
 
+#include "gfx/instance.hpp"
 #define VULKAN_HPP_NO_STRUCT_CONSTRUCTORS
 #include <vulkan/vulkan_raii.hpp>
 
 #include <fluff/types.hpp>
 using namespace fluff::types;
 
-namespace fluffy_fox::rendering
+namespace fluffy_fox::gfx
 {
 	class SingleTimeCommand;
 
+	// TODO maybe separate into physical and logical devices. (HardwareDevice / VirtualDevice)
 	class Device
 	{
 	private:
-		static inline std::unique_ptr<Device> instance_ptr;
-		Device();
-
 		struct FeatureChain
 		{
 			vk::StructureChain<
@@ -51,8 +50,6 @@ namespace fluffy_fox::rendering
 		vk::raii::CommandPool graphics_command_pool_;
 		vk::Format depth_format_;
 
-		void init(vk::raii::Instance& instance, vk::SurfaceKHR surface);
-
 		static vk::raii::PhysicalDevice choose_physical_device(vk::raii::Instance& instance);
 		static bool is_physical_device_suitable(vk::raii::PhysicalDevice& device);
 		static bool supports_vulkan_version(vk::raii::PhysicalDevice& device, u32 version);
@@ -86,33 +83,21 @@ namespace fluffy_fox::rendering
 		) const;
 
 	public:
-		Device(const Device&) = delete;
-		Device(Device&&) = delete;
+		Device(Instance& instance, vk::SurfaceKHR surface);
+
 		Device& operator=(const Device&) = delete;
 		Device& operator=(Device&&) = delete;
 
-		static void create(vk::raii::Instance& instance, vk::SurfaceKHR surface);
-		friend struct std::default_delete<Device>; // allow unique_ptr to delete
-		inline static Device& instance()
-		{
-			// static Device instance;
-			if (!instance_ptr) instance_ptr.reset(new Device);
-			return *instance_ptr;
-		}
+		inline vk::raii::PhysicalDevice& physical() { return physical_device_; }
+		inline const vk::raii::PhysicalDevice& physical() const { return physical_device_; }
+		inline vk::raii::Device& logical() { return device_; }
+		inline const vk::raii::Device& logical() const { return device_; }
 
-		inline static void release()
-		{
-			instance_ptr.reset();
-		}
-
-		inline vk::raii::PhysicalDevice& physical() { return physical_device_; } // TODO remove
-		inline vk::raii::Device& logical() { return device_; } // TODO remove
-
-		inline vk::raii::Queue& graphics() { return graphics_.queue.value(); }
-		inline vk::raii::Queue& present() { return present_.queue.value(); }
-		inline vk::raii::Queue& transfer() { return transfer_.queue.value(); }
-		inline vk::raii::Queue& compute() { return compute_.queue.value(); }
-		vk::raii::Queue& single_time_commands();
+		inline const vk::raii::Queue& graphics() const { return graphics_.queue.value(); }
+		inline const vk::raii::Queue& present() const { return present_.queue.value(); }
+		inline const vk::raii::Queue& transfer() const { return transfer_.queue.value(); }
+		inline const vk::raii::Queue& compute() const { return compute_.queue.value(); }
+		const vk::raii::Queue& single_time_commands() const;
 
 		inline u32 graphics_family() const { return graphics_.family; }
 		inline u32 present_family() const { return present_.family; }
@@ -122,10 +107,10 @@ namespace fluffy_fox::rendering
 		inline vk::SampleCountFlagBits msaa_sample_count() const { return msaa_sample_count_; }
 		inline vk::Format depth_format() const { return depth_format_; }
 
-		inline vk::raii::CommandPool& graphics_command_pool() { return graphics_command_pool_; } // FIXME extract CommandPools to a class of it's own
-		vk::raii::CommandPool& single_time_commands_command_pool();
+		inline const vk::raii::CommandPool& graphics_command_pool() const { return graphics_command_pool_; }
+		const vk::raii::CommandPool& single_time_commands_command_pool() const;
 		// TODO others
 
-		u32 find_memory_type(u32 type_filter, vk::MemoryPropertyFlags properties);
+		u32 find_memory_type(u32 type_filter, vk::MemoryPropertyFlags properties) const;
 	};
 }

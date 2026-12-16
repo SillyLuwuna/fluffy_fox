@@ -1,15 +1,15 @@
 #pragma once
 
-#include "rendering/gpu_buffer.hpp"
+#include "gfx/gpu_buffer.hpp"
 #define VULKAN_HPP_NO_STRUCT_CONSTRUCTORS
 #include <vulkan/vulkan_raii.hpp>
 #include <glm/glm.hpp>
-#include "rendering/gpu.hpp"
+#include "gfx/gpu.hpp"
 
 #include <fluff/types.hpp>
 using namespace fluff::types;
 
-namespace fluffy_fox::rendering
+namespace fluffy_fox::gfx
 {
 	template <typename T>
 	class UniformBuffer
@@ -22,8 +22,9 @@ namespace fluffy_fox::rendering
 		UniformBuffer(const UniformBuffer&) = delete;
 		UniformBuffer& operator=(const UniformBuffer&) = delete;
 
-		UniformBuffer() :
+		UniformBuffer(const Device& device) :
 			buffer_(Gpu::create_buffer(
+				device,
 				sizeof(T),
 				vk::BufferUsageFlagBits::eUniformBuffer,
 				vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent

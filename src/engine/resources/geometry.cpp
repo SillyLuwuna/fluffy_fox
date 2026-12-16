@@ -1,6 +1,6 @@
 #include "engine/resources/geometry.hpp"
 
-#include "rendering/gpu.hpp"
+#include "gfx/gpu.hpp"
 
 #include <iostream>
 

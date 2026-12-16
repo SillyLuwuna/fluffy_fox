@@ -1,17 +1,17 @@
 // #include "engine/components/transform_component.hpp"
 // #include "engine/entity.hpp"
-// #include "rendering/renderer.hpp"
+// #include "gfx/renderer.hpp"
 #include <spdlog/sinks/rotating_file_sink.h>
 #include <spdlog/sinks/stdout_color_sinks.h>
 #include <spdlog/spdlog.h>
 
 #include <iostream>
-#include "rendering/window.hpp"
-#include "rendering/vulkan_tutorial.hpp"
+#include "gfx/window.hpp"
+#include "gfx/vulkan_tutorial.hpp"
 
 
 using namespace fluffy_fox;
-using namespace fluffy_fox::rendering;
+using namespace fluffy_fox::gfx;
 
 void setup_logger()
 {

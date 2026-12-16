@@ -1,27 +1,14 @@
-#include "rendering/device.hpp"
+#include "gfx/device.hpp"
 #include "core/log.hpp"
 
-using namespace fluffy_fox::rendering;
-Device::Device() :
-	physical_device_(nullptr),
-	device_(nullptr),
-	msaa_sample_count_(vk::SampleCountFlagBits::e1),
-	graphics_command_pool_(nullptr)
-{ }
-
-void Device::create(vk::raii::Instance& instance, vk::SurfaceKHR surface)
+using namespace fluffy_fox::gfx;
+Device::Device(Instance& instance, vk::SurfaceKHR surface) :
+	physical_device_(choose_physical_device(instance.instance())),
+	device_(create_logical_device(physical_device_, surface)),
+	msaa_sample_count_(get_max_usable_msaa_sample_count()),
+	graphics_command_pool_(create_command_pool(graphics_family())),
+	depth_format_(find_depth_format())
 {
-	Device::instance().init(instance, surface);
-}
-
-void Device::init(vk::raii::Instance& instance, vk::SurfaceKHR surface)
-{
-	physical_device_ = choose_physical_device(instance);
-	device_ = create_logical_device(physical_device_, surface);
-	msaa_sample_count_ = get_max_usable_msaa_sample_count();
-	graphics_command_pool_ = create_command_pool(graphics_family());
-	depth_format_ = find_depth_format();
-
 	// TODO mix command pools, make this abstract.
 	// different families might have the same index,
 	// meaning that they should have the same queue and
@@ -465,7 +452,7 @@ vk::Format Device::find_supported_format(
 }
 
 // returns ~0u when errored
-u32 Device::find_memory_type(u32 type_filter, vk::MemoryPropertyFlags properties)
+u32 Device::find_memory_type(u32 type_filter, vk::MemoryPropertyFlags properties) const
 {
 	// PERF selecting a specific heap "memoryHeaps" may increase performance
 	vk::PhysicalDeviceMemoryProperties mem_properties = physical_device_.getMemoryProperties();
@@ -481,13 +468,13 @@ u32 Device::find_memory_type(u32 type_filter, vk::MemoryPropertyFlags properties
 	return ~0u;
 }
 
-vk::raii::CommandPool& Device::single_time_commands_command_pool()
+const vk::raii::CommandPool& Device::single_time_commands_command_pool() const
 {
 	// TODO develop
 	return graphics_command_pool_;
 }
 
-vk::raii::Queue& Device::single_time_commands()
+const vk::raii::Queue& Device::single_time_commands() const
 {
 	// TODO develop
 	return graphics();

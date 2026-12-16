@@ -3,8 +3,8 @@
 #include <glm/glm.hpp>
 #include "engine/resource_handle.hpp"
 #include "engine/resources/gltf_file.hpp"
-#include "rendering/gpu.hpp"
-#include "rendering/image.hpp"
+#include "gfx/gpu.hpp"
+#include "gfx/image.hpp"
 #include <memory>
 #include <vulkan/vulkan.hpp>
 #include <fluff/types.hpp>
@@ -19,7 +19,7 @@ using namespace fluff::types;
 
 namespace fluffy_fox
 {
-	using namespace fluffy_fox::rendering;
+	using namespace fluffy_fox::gfx;
 
 	class Texture : public Resource
 	{

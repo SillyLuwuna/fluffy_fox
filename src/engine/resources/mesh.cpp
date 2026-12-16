@@ -1,5 +1,5 @@
 #include "engine/resources/mesh.hpp"
-#include "rendering/gpu.hpp"
+#include "gfx/gpu.hpp"
 
 #include <iostream>
 

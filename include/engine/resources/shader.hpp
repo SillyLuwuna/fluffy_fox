@@ -6,9 +6,9 @@
 #include <fstream>
 
 #include "engine/resource.hpp"
-#include "rendering/device.hpp"
+#include "gfx/device.hpp"
 
-using namespace fluffy_fox::rendering;
+using namespace fluffy_fox::gfx;
 
 namespace fluffy_fox
 {

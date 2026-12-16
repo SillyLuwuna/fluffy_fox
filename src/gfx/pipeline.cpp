@@ -1,29 +1,30 @@
-#include "rendering/pipeline.hpp"
+#include "gfx/pipeline.hpp"
 #include "core/log.hpp"
 
-#include "rendering/vertex.hpp"
+#include "gfx/vertex.hpp"
 
 using namespace fluffy_fox;
-using namespace fluffy_fox::rendering;
+using namespace fluffy_fox::gfx;
 
 Pipeline::Pipeline(
+	const Device& device,
 	ResourceHandle<Shader>& shader,
 	const Swapchain& swapchain
 ) :
 	descriptor_set_layout_bindings_(get_descriptor_set_layout_bindings()),
-	descriptor_set_layout_(create_descriptor_set_layout()),
-	pipeline_layout_(create_pipeline_layout()),
-	pipeline_(create_graphics_pipeline(shader, swapchain))
+	descriptor_set_layout_(create_descriptor_set_layout(device)),
+	pipeline_layout_(create_pipeline_layout(device)),
+	pipeline_(create_graphics_pipeline(device, shader, swapchain))
 { }
 
-vk::raii::DescriptorSetLayout Pipeline::create_descriptor_set_layout() const
+vk::raii::DescriptorSetLayout Pipeline::create_descriptor_set_layout(const Device& device) const
 {
 	vk::DescriptorSetLayoutCreateInfo layout_info {
 		.bindingCount = static_cast<u32>(descriptor_set_layout_bindings_.size()),
 		.pBindings = descriptor_set_layout_bindings_.data()
 	};
 
-	return vk::raii::DescriptorSetLayout(Device::instance().logical(), layout_info);
+	return vk::raii::DescriptorSetLayout(device.logical(), layout_info);
 }
 
 std::vector<vk::DescriptorSetLayoutBinding> Pipeline::get_descriptor_set_layout_bindings() const
@@ -45,7 +46,7 @@ std::vector<vk::DescriptorSetLayoutBinding> Pipeline::get_descriptor_set_layout_
 	};
 }
 
-vk::raii::PipelineLayout Pipeline::create_pipeline_layout() const
+vk::raii::PipelineLayout Pipeline::create_pipeline_layout(const Device& device) const
 {
 	vk::PipelineLayoutCreateInfo pipeline_layout_info {
 		.setLayoutCount = 1,
@@ -53,10 +54,11 @@ vk::raii::PipelineLayout Pipeline::create_pipeline_layout() const
 		.pushConstantRangeCount = 0
 	};
 
-	return vk::raii::PipelineLayout(Device::instance().logical(), pipeline_layout_info);
+	return vk::raii::PipelineLayout(device.logical(), pipeline_layout_info);
 }
 
 vk::raii::Pipeline Pipeline::create_graphics_pipeline(
+	const Device& device,
 	ResourceHandle<Shader>& shader,
 	const Swapchain& swapchain
 ) const
@@ -73,13 +75,13 @@ vk::raii::Pipeline Pipeline::create_graphics_pipeline(
 	vk::PipelineInputAssemblyStateCreateInfo input_assembly = get_input_assembly();
 	vk::PipelineViewportStateCreateInfo viewport_state = get_viewport_state();
 	vk::PipelineRasterizationStateCreateInfo rasterizer = get_rasterizer();
-	vk::PipelineMultisampleStateCreateInfo multisampler = get_multisampler();
+	vk::PipelineMultisampleStateCreateInfo multisampler = get_multisampler(device);
 	vk::PipelineDepthStencilStateCreateInfo depth_stencil = get_depth_stencil();
 
 	vk::PipelineColorBlendAttachmentState color_blend_attachment = get_color_blend_attachment();
 	vk::PipelineColorBlendStateCreateInfo color_blend = get_color_blend(color_blend_attachment);
 
-	vk::PipelineRenderingCreateInfo pipeline_rendering_create_info = get_pipeline_rendering_create_info(swapchain);
+	vk::PipelineRenderingCreateInfo pipeline_gfx_create_info = get_pipeline_rendering_create_info(device, swapchain);
 
 	vk::GraphicsPipelineCreateInfo graphics_pipeline_create_info {
 		.stageCount = static_cast<u32>(shader_stages.size()),
@@ -93,7 +95,7 @@ vk::raii::Pipeline Pipeline::create_graphics_pipeline(
 		.pColorBlendState = &color_blend,
 		.pDynamicState = &dynamic_state,
 		.layout = pipeline_layout_,
-		.renderPass = nullptr // dynamic rendering
+		.renderPass = nullptr // dynamic gfx
 	};
 
 	vk::StructureChain<
@@ -101,15 +103,15 @@ vk::raii::Pipeline Pipeline::create_graphics_pipeline(
 		vk::PipelineRenderingCreateInfo
 	> pipeline_create_info_chain = {
 		graphics_pipeline_create_info,
-		pipeline_rendering_create_info
+		pipeline_gfx_create_info
 	};
 
 	// TODO with VULKAN_HPP_NO_EXCEPTIONS
-	// auto result = Device::instance().logical().createGraphicsPipeline(nullptr, pipeline_create_info_chain.get<vk::GraphicsPipelineCreateInfo>());
+	// auto result = device.logical().createGraphicsPipeline(nullptr, pipeline_create_info_chain.get<vk::GraphicsPipelineCreateInfo>());
 	// if(!result.has_value()) ...;
 
 	return vk::raii::Pipeline(
-		Device::instance().logical(),
+		device.logical(),
 		nullptr,
 		pipeline_create_info_chain.get<vk::GraphicsPipelineCreateInfo>()
 	);
@@ -198,10 +200,10 @@ vk::PipelineRasterizationStateCreateInfo Pipeline::get_rasterizer() const
 	};
 }
 
-vk::PipelineMultisampleStateCreateInfo Pipeline::get_multisampler() const
+vk::PipelineMultisampleStateCreateInfo Pipeline::get_multisampler(const Device& device) const
 {
 	return {
-		.rasterizationSamples = Device::instance().msaa_sample_count(),
+		.rasterizationSamples = device.msaa_sample_count(),
 		.sampleShadingEnable = true, // PERF slow but better quality
 		.minSampleShading = 0.2f
 	};
@@ -249,12 +251,13 @@ vk::PipelineColorBlendStateCreateInfo Pipeline::get_color_blend(
 }
 
 vk::PipelineRenderingCreateInfo Pipeline::get_pipeline_rendering_create_info(
+	const Device& device,
 	const Swapchain& swapchain
 ) const
 {
 	return {
 		.colorAttachmentCount = 1,
 		.pColorAttachmentFormats = &swapchain.surface_format().format,
-		.depthAttachmentFormat = Device::instance().depth_format()
+		.depthAttachmentFormat = device.depth_format()
 	};
 }

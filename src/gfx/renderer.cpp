@@ -1,8 +1,8 @@
-#include "rendering/renderer.hpp"
-#include "rendering/device.hpp"
+#include "gfx/renderer.hpp"
+#include "gfx/device.hpp"
 #include "core/log.hpp"
 
-using namespace fluffy_fox::rendering;
+using namespace fluffy_fox::gfx;
 
 // TODO device is singleton but instance isn't!? wrong.
 Renderer::Renderer(
@@ -16,22 +16,25 @@ Renderer::Renderer(
 	curr_frame_(0),
 	window_(std::move(window)),
 	instance_(app_name, version, enable_validation_layers),
-	swapchain_([&] {
-			if (!window.create_surface(instance_.instance())) log::fatal("Renderer: could not create window surface.");
-			Device::create(instance_.instance(), *window.surface());
-			return Swapchain(window_);
-	}()),
-	pipeline_(create_pipeline(swapchain_)),
-	commands_(create_commands(max_frames_in_flight)),
-	present_complete_semaphores_(create_present_complete_semaphores(swapchain_.images().size())),
-	render_finished_semaphores_(create_render_finished_semaphores(max_frames_in_flight)),
-	in_flight_fences_(create_in_flight_fences(max_frames_in_flight)),
+	device_(create_device(window_, instance_, *window.surface())),
+	swapchain_(device_, window_),
+	pipeline_(create_pipeline(device_, swapchain_)),
+	commands_(create_commands(device_, max_frames_in_flight)),
+	present_complete_semaphores_(create_present_complete_semaphores(device_, swapchain_.images().size())),
+	render_finished_semaphores_(create_render_finished_semaphores(device_, max_frames_in_flight)),
+	in_flight_fences_(create_in_flight_fences(device_, max_frames_in_flight)),
 	framebuffer_resized_(false)
 {
 	set_window_settings();
 }
 
-Pipeline Renderer::create_pipeline(Swapchain& swapchain) const
+Device Renderer::create_device(Window& window, Instance& instance, vk::SurfaceKHR surface) const
+{
+	if (!window.create_surface(instance)) log::fatal("Renderer: could not create window surface.");
+	return Device(instance, surface);
+}
+
+Pipeline Renderer::create_pipeline(const Device& device, Swapchain& swapchain) const
 {
 	ResourceHandle<Shader> shader = ResourceManager::instance().load<Shader>(
 		"shaders/slang.spv",
@@ -40,17 +43,17 @@ Pipeline Renderer::create_pipeline(Swapchain& swapchain) const
 
 	if (!shader) log::fatal("Pipeline: could not get shader.");
 
-	return Pipeline(shader, swapchain);
+	return Pipeline(device, shader, swapchain);
 }
 
-std::vector<Command> Renderer::create_commands(u8 max_frames_in_flight) const
+std::vector<Command> Renderer::create_commands(const Device& device, u8 max_frames_in_flight) const
 {
 	std::vector<Command> commands;
 	commands.reserve(max_frames_in_flight);
 
 	for (i8 i = 0; i < max_frames_in_flight; i++)
 	{
-		commands.emplace_back(Device::instance().graphics_command_pool());
+		commands.emplace_back(device, device.graphics_command_pool());
 	}
 
 	if (commands.empty()) log::fatal("Renderer: could not create commands.");
@@ -58,33 +61,33 @@ std::vector<Command> Renderer::create_commands(u8 max_frames_in_flight) const
 	return commands;
 }
 
-std::vector<vk::raii::Semaphore> Renderer::create_present_complete_semaphores(u64 swapchain_image_count)
+std::vector<vk::raii::Semaphore> Renderer::create_present_complete_semaphores(const Device& device, u64 swapchain_image_count)
 {
 	std::vector<vk::raii::Semaphore> semaphores;
 	semaphores.reserve(swapchain_image_count);
 
 	for (u64 i = 0; i < swapchain_image_count; i++)
 	{
-		semaphores.emplace_back(Device::instance().logical(), vk::SemaphoreCreateInfo());
+		semaphores.emplace_back(device.logical(), vk::SemaphoreCreateInfo());
 	}
 
 	return semaphores;
 }
 
-std::vector<vk::raii::Semaphore> Renderer::create_render_finished_semaphores(u8 max_frames_in_flight)
+std::vector<vk::raii::Semaphore> Renderer::create_render_finished_semaphores(const Device& device, u8 max_frames_in_flight)
 {
 	std::vector<vk::raii::Semaphore> semaphores;
 	semaphores.reserve(max_frames_in_flight);
 
 	for (u64 i = 0; i < max_frames_in_flight; i++)
 	{
-		semaphores.emplace_back(Device::instance().logical(), vk::SemaphoreCreateInfo());
+		semaphores.emplace_back(device.logical(), vk::SemaphoreCreateInfo());
 	}
 
 	return semaphores;
 }
 
-std::vector<vk::raii::Fence> Renderer::create_in_flight_fences(u8 max_frames_in_flight)
+std::vector<vk::raii::Fence> Renderer::create_in_flight_fences(const Device& device, u8 max_frames_in_flight)
 {
 	std::vector<vk::raii::Fence> fences;
 	fences.reserve(max_frames_in_flight);
@@ -95,7 +98,7 @@ std::vector<vk::raii::Fence> Renderer::create_in_flight_fences(u8 max_frames_in_
 
 	for (u64 i = 0; i < max_frames_in_flight; i++)
 	{
-		fences.emplace_back(Device::instance().logical(), fence_info);
+		fences.emplace_back(device.logical(), fence_info);
 	}
 
 	return fences;
@@ -106,8 +109,8 @@ void Renderer::recreate_swapchain()
 	window_.block_while_minimized();
 	// PERF slow, instead of waiting, just pass the old swapchain as oldSwapchain in the new swapchain
 	// and destroy the old swapchain as soon as we're finished using it
-	Device::instance().logical().waitIdle();
-	swapchain_.recreate(window_);
+	device_.logical().waitIdle();
+	swapchain_.recreate(device_, window_);
 }
 
 void Renderer::record_command_buffer(u64 image_index)
@@ -174,7 +177,7 @@ void Renderer::record_command_buffer(u64 image_index)
 		.clearValue = clear_depth
 	};
 
-	vk::RenderingInfo rendering_info = {
+	vk::RenderingInfo gfx_info = {
 		.renderArea = {
 			.offset = {0, 0},
 			.extent = swapchain_.extent()
@@ -185,7 +188,7 @@ void Renderer::record_command_buffer(u64 image_index)
 		.pDepthAttachment = &depth_attachment_info
 	};
 
-	command.command_buffer().beginRendering(rendering_info);
+	command.command_buffer().beginRendering(gfx_info);
 	command.command_buffer().bindPipeline(vk::PipelineBindPoint::eGraphics, *pipeline_.pipeline());
 
 	// TODO change mesh_ so that it can hold several meshes to be drawn
@@ -243,7 +246,7 @@ void Renderer::record_command_buffer(u64 image_index)
 	command.end();
 }
 
-void update_uniform_buffers()
+void Renderer::update_uniform_buffers()
 {
 	// FIXME change variable names and make it into a working function
 	// TODO
@@ -277,7 +280,7 @@ void update_uniform_buffers()
 void Renderer::draw()
 {
 	// NOTE: when early returning, frame doesn't get incremented.
-	auto fence_result = Device::instance().logical().waitForFences(
+	auto fence_result = device_.logical().waitForFences(
 		*in_flight_fences_[curr_frame_],
 		true,
 		std::numeric_limits<u64>::max()
@@ -308,7 +311,7 @@ void Renderer::draw()
 
 	update_uniform_buffers(); // TODO make function that can dynamically update uniform buffers
 
-	Device::instance().logical().resetFences(*in_flight_fences_[curr_frame_]);
+	device_.logical().resetFences(*in_flight_fences_[curr_frame_]);
 
 	commands_[curr_frame_].command_buffer().reset();
 	record_command_buffer(image_index);
@@ -324,7 +327,7 @@ void Renderer::draw()
 		.pSignalSemaphores = &*render_finished_semaphores_[image_index]
 	};
 
-	Device::instance().graphics().submit(submit_info, *in_flight_fences_[curr_frame_]);
+	device_.graphics().submit(submit_info, *in_flight_fences_[curr_frame_]);
 
 	const vk::PresentInfoKHR present_info_khr {
 		.waitSemaphoreCount = 1,
@@ -335,7 +338,7 @@ void Renderer::draw()
 		.pResults = nullptr
 	};
 
-	result = Device::instance().graphics().presentKHR(present_info_khr);
+	result = device_.graphics().presentKHR(present_info_khr);
 	if ((result == vk::Result::eSuboptimalKHR) || (result == vk::Result::eErrorOutOfDateKHR) || framebuffer_resized_)
 	{
 		framebuffer_resized_ = false;
@@ -348,11 +351,6 @@ void Renderer::draw()
 	}
 
 	curr_frame_ = (curr_frame_ + 1) % max_frames_in_flight_;
-}
-
-Renderer::~Renderer()
-{
-	Device::release(); // do this AFTER other things have been disposed...
 }
 
 void Renderer::set_window_settings()

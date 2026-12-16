@@ -6,7 +6,7 @@
 #include <fluff/types.hpp>
 using namespace fluff::types;
 
-namespace fluffy_fox::rendering
+namespace fluffy_fox::gfx
 {
 	struct GpuBuffer
 	{

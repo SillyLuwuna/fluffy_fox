@@ -1,5 +1,6 @@
 #pragma once
 
+#include "gfx/instance.hpp"
 #include <fluff/events.hpp>
 #define VULKAN_HPP_NO_STRUCT_CONSTRUCTORS
 #include <vulkan/vulkan_raii.hpp>
@@ -10,7 +11,7 @@
 #include <fluff/types.hpp>
 using namespace fluff::types;
 
-namespace fluffy_fox::rendering
+namespace fluffy_fox::gfx
 {
 	class Window
 	{
@@ -51,7 +52,7 @@ namespace fluffy_fox::rendering
 
 		static std::vector<std::string> get_required_extensions();
 
-		bool create_surface(vk::raii::Instance& vulkan_instance);
+		bool create_surface(Instance& vulkan_instance);
 		inline const vk::raii::SurfaceKHR& surface() const { return surface_; } // FIXME the ownership shouldn't be on Window, but the creation should
 		inline vk::raii::SurfaceKHR take_surface() { return std::move(surface_); } // FIXME remove this
 		void destroy_surface(); // FIXME

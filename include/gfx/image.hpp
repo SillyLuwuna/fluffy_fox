@@ -7,7 +7,7 @@
 using namespace fluff::types;
 
 
-namespace fluffy_fox::rendering
+namespace fluffy_fox::gfx
 {
 	struct Image
 	{

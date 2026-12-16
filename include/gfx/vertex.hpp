@@ -2,7 +2,7 @@
 
 #include "engine/resource_manager.hpp"
 #include "engine/resources/shader.hpp"
-#include "rendering/device.hpp"
+#include "gfx/device.hpp"
 #define VULKAN_HPP_NO_STRUCT_CONSTRUCTORS
 #include <vulkan/vulkan_raii.hpp>
 #define GLM_FORCE_DEPTH_ZERO_TO_ONE
@@ -14,7 +14,7 @@
 #include <fluff/types.hpp>
 using namespace fluff::types;
 
-namespace fluffy_fox::rendering
+namespace fluffy_fox::gfx
 {
 	struct Vertex
 	{
@@ -69,9 +69,9 @@ namespace fluffy_fox::rendering
 
 namespace std
 {
-	template<> struct hash<fluffy_fox::rendering::Vertex>
+	template<> struct hash<fluffy_fox::gfx::Vertex>
 	{
-		size_t operator()(fluffy_fox::rendering::Vertex const& vertex) const
+		size_t operator()(fluffy_fox::gfx::Vertex const& vertex) const
 		{
 			return ((hash<glm::vec3>()(vertex.pos) ^ (hash<glm::vec3>()(vertex.color) << 1)) >> 1) ^ (hash<glm::vec2>()(vertex.uv) << 1);
 		}

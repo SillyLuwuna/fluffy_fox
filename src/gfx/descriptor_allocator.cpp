@@ -1,13 +1,13 @@
-#include "rendering/descriptor_allocator.hpp"
+#include "gfx/descriptor_allocator.hpp"
 #include <map>
 
-using namespace fluffy_fox::rendering;
+using namespace fluffy_fox::gfx;
 
-DescriptorAllocator::DescriptorAllocator(u32 max_sets, const Pipeline& pipeline) :
-	pool_(create_pool(max_sets, pipeline))
+DescriptorAllocator::DescriptorAllocator(const Device& device, u32 max_sets, const Pipeline& pipeline) :
+	pool_(create_pool(device, max_sets, pipeline))
 { }
 
-vk::raii::DescriptorPool DescriptorAllocator::create_pool(u32 max_sets, const Pipeline& pipeline)
+vk::raii::DescriptorPool DescriptorAllocator::create_pool(const Device& device, u32 max_sets, const Pipeline& pipeline)
 {
 	std::vector<vk::DescriptorPoolSize> sizes = sizes_for(pipeline, max_sets);
 
@@ -18,10 +18,10 @@ vk::raii::DescriptorPool DescriptorAllocator::create_pool(u32 max_sets, const Pi
 		.pPoolSizes = sizes.data()
 	};
 
-	return vk::raii::DescriptorPool(Device::instance().logical(), pool_info);
+	return vk::raii::DescriptorPool(device.logical(), pool_info);
 }
 
-std::vector<vk::raii::DescriptorSet> DescriptorAllocator::allocate(vk::DescriptorSetLayout layout, u32 count)
+std::vector<vk::raii::DescriptorSet> DescriptorAllocator::allocate(const Device& device, vk::DescriptorSetLayout layout, u32 count)
 {
 	std::vector<vk::DescriptorSetLayout> layouts(count, layout);
 
@@ -31,7 +31,7 @@ std::vector<vk::raii::DescriptorSet> DescriptorAllocator::allocate(vk::Descripto
 		.pSetLayouts = layouts.data()
 	};
 
-	return Device::instance().logical().allocateDescriptorSets(allocInfo);
+	return device.logical().allocateDescriptorSets(allocInfo);
 }
 
 std::vector<vk::DescriptorPoolSize> DescriptorAllocator::sizes_for(

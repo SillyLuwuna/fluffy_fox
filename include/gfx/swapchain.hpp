@@ -1,8 +1,8 @@
 #pragma once
 
-#include "rendering/device.hpp"
-#include "rendering/gpu_image.hpp"
-#include "rendering/window.hpp"
+#include "gfx/device.hpp"
+#include "gfx/gpu_image.hpp"
+#include "gfx/window.hpp"
 
 #define VULKAN_HPP_NO_STRUCT_CONSTRUCTORS
 #include <vulkan/vulkan_raii.hpp>
@@ -11,7 +11,7 @@
 using namespace fluff::types;
 
 
-namespace fluffy_fox::rendering
+namespace fluffy_fox::gfx
 {
 	class Swapchain
 	{
@@ -24,17 +24,17 @@ namespace fluffy_fox::rendering
 		GpuImage color_;
 		GpuImage depth_;
 
-		static vk::Extent2D choose_extent(const Window& window);
-		static vk::SurfaceFormatKHR choose_surface_format(const Window& window);
-		static vk::PresentModeKHR choose_present_mode(const Window& window);
-		static u32 choose_min_image_count(const Window& window);
-		vk::raii::SwapchainKHR create_swapchain(const Window& window);
-		std::vector<vk::raii::ImageView> create_image_views();
-		GpuImage create_color_image() const;
-		GpuImage create_depth_image() const;
+		static vk::Extent2D choose_extent(const Device& device, const Window& window);
+		static vk::SurfaceFormatKHR choose_surface_format(const Device& device, const Window& window);
+		static vk::PresentModeKHR choose_present_mode(const Device& device, const Window& window);
+		static u32 choose_min_image_count(const Device& device, const Window& window);
+		vk::raii::SwapchainKHR create_swapchain(const Device& device, const Window& window);
+		std::vector<vk::raii::ImageView> create_image_views(const Device& device);
+		GpuImage create_color_image(const Device& device) const;
+		GpuImage create_depth_image(const Device& device) const;
 
 	public:
-		Swapchain(const Window& window);
+		Swapchain(const Device& device, const Window& window);
 
 		// TODO make everything const? like surface_format()
 		inline vk::Extent2D& extent() { return extent_; }
@@ -43,7 +43,7 @@ namespace fluffy_fox::rendering
 		inline std::vector<vk::Image>& images() { return images_; }
 		inline std::vector<vk::raii::ImageView>& image_views() { return image_views_; }
 
-		void recreate(const Window& window);
+		void recreate(const Device& device, const Window& window);
 
 		inline GpuImage& color() { return color_; }
 		inline GpuImage& depth() { return depth_; }

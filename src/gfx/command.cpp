@@ -1,13 +1,15 @@
-#include "rendering/command.hpp"
+#include "gfx/command.hpp"
 #include "core/log.hpp"
-using namespace fluffy_fox::rendering;
+using namespace fluffy_fox::gfx;
 
-Command::Command(vk::raii::CommandPool& command_pool) :
-	command_buffer_(create_command_buffer(command_pool))
+Command::Command(const Device& device, const vk::raii::CommandPool& command_pool) :
+	device_(device),
+	command_buffer_(create_command_buffer(device, command_pool))
 { }
 
 vk::raii::CommandBuffer Command::create_command_buffer(
-	vk::raii::CommandPool& command_pool
+	const Device& device,
+	const vk::raii::CommandPool& command_pool
 )
 {
 	vk::CommandBufferAllocateInfo alloc_info {
@@ -17,7 +19,7 @@ vk::raii::CommandBuffer Command::create_command_buffer(
 	};
 
 	vk::raii::CommandBuffer command_buffer = std::move(
-		vk::raii::CommandBuffers(Device::instance().logical(), alloc_info).front()
+		vk::raii::CommandBuffers(device.logical(), alloc_info).front()
 	);
 
 	return command_buffer;
@@ -28,6 +30,7 @@ Command::~Command()
 }
 
 Command::Command(Command&& other) :
+	device_(other.device_),
 	command_buffer_(std::move(other.command_buffer_))
 { }
 
@@ -115,7 +118,7 @@ void Command::generate_mipmaps(GpuImage& image)
 	// TODO cleanup
 	// PERF usually done once and stored. Not generated each time.
 
-	vk::FormatProperties format_properties = Device::instance().physical().getFormatProperties(image.format);
+	vk::FormatProperties format_properties = device_.physical().getFormatProperties(image.format);
 	if (!(format_properties.optimalTilingFeatures & vk::FormatFeatureFlagBits::eSampledImageFilterLinear))
 	{
 		log::fatal("Command: texture image format does not support linear blitting!");

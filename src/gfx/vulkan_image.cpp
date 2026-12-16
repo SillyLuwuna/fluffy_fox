@@ -1,8 +1,9 @@
-#include "rendering/vulkan_image.hpp"
+#include "gfx/vulkan_image.hpp"
 
-using namespace fluffy_fox::rendering;
+using namespace fluffy_fox::gfx;
 
 vk::raii::ImageView vulkan_image::create_image_view(
+	const Device& device,
 	const vk::Image& image,
 	vk::Format format,
 	vk::ImageAspectFlags aspect_flags,
@@ -28,5 +29,5 @@ vk::raii::ImageView vulkan_image::create_image_view(
 		}
 	};
 
-	return vk::raii::ImageView(Device::instance().logical(), viewInfo);
+	return vk::raii::ImageView(device.logical(), viewInfo);
 }

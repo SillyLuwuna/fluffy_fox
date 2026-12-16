@@ -2,7 +2,7 @@
 
 #include "engine/resources/geometry.hpp"
 #include "engine/resources/texture.hpp"
-#include "rendering/vertex.hpp"
+#include "gfx/vertex.hpp"
 #define VULKAN_HPP_NO_STRUCT_CONSTRUCTORS
 #include <vulkan/vulkan_raii.hpp>
 #include <tiny_gltf_v3.h>

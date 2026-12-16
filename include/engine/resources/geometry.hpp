@@ -16,9 +16,9 @@
 using namespace fluff::types;
 
 #include "engine/resource.hpp"
-#include "rendering/gpu_buffer.hpp"
+#include "gfx/gpu_buffer.hpp"
 
-using namespace fluffy_fox::rendering;
+using namespace fluffy_fox::gfx;
 
 namespace fluffy_fox
 {

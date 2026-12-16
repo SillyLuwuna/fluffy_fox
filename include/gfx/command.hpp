@@ -1,8 +1,8 @@
 #pragma once
 
-#include "rendering/device.hpp"
-#include "rendering/gpu_buffer.hpp"
-#include "rendering/gpu_image.hpp"
+#include "gfx/device.hpp"
+#include "gfx/gpu_buffer.hpp"
+#include "gfx/gpu_image.hpp"
 
 #define VULKAN_HPP_NO_STRUCT_CONSTRUCTORS
 #include <vulkan/vulkan_raii.hpp>
@@ -10,20 +10,26 @@
 #include <fluff/types.hpp>
 using namespace fluff::types;
 
-namespace fluffy_fox::rendering
+namespace fluffy_fox::gfx
 {
 	class Command
 	{
 	protected:
+		const Device& device_;
 		vk::raii::CommandBuffer command_buffer_;
 
 	private:
+
 		vk::raii::CommandBuffer create_command_buffer(
-			vk::raii::CommandPool& command_pool
+			const Device& device,
+			const vk::raii::CommandPool& command_pool
 		);
 
 	public:
-		Command(vk::raii::CommandPool& command_pool);
+		Command(
+			const Device& device,
+			const vk::raii::CommandPool& command_pool
+		);
 		virtual ~Command();
 		Command(Command&& other);
 

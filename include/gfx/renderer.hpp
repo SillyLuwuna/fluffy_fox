@@ -1,10 +1,10 @@
 #pragma once
 
-#include "rendering/window.hpp"
-#include "rendering/command.hpp"
-#include "rendering/instance.hpp"
-#include "rendering/pipeline.hpp"
-#include "rendering/swapchain.hpp"
+#include "gfx/window.hpp"
+#include "gfx/command.hpp"
+#include "gfx/instance.hpp"
+#include "gfx/pipeline.hpp"
+#include "gfx/swapchain.hpp"
 #define VULKAN_HPP_NO_STRUCT_CONSTRUCTORS
 #include <vulkan/vulkan_raii.hpp>
 
@@ -14,7 +14,7 @@
 using namespace fluff::types;
 
 
-namespace fluffy_fox::rendering
+namespace fluffy_fox::gfx
 {
 	class Renderer
 	{
@@ -24,6 +24,7 @@ namespace fluffy_fox::rendering
 
 		Window window_;
 		Instance instance_;
+		Device device_;
 		Swapchain swapchain_;
 		Pipeline pipeline_;
 
@@ -34,11 +35,12 @@ namespace fluffy_fox::rendering
 
 		bool framebuffer_resized_;
 
-		Pipeline create_pipeline(Swapchain& swapchain) const;
-		std::vector<Command> create_commands(u8 max_frames_in_flight) const;
-		std::vector<vk::raii::Semaphore> create_present_complete_semaphores(u64 swapchain_image_count);
-		std::vector<vk::raii::Semaphore> create_render_finished_semaphores(u8 max_frames_in_flight);
-		std::vector<vk::raii::Fence> create_in_flight_fences(u8 max_frames_in_flight);
+		Device create_device(Window& window, Instance& instance, vk::SurfaceKHR surface) const;
+		Pipeline create_pipeline(const Device& device, Swapchain& swapchain) const;
+		std::vector<Command> create_commands(const Device& device, u8 max_frames_in_flight) const;
+		std::vector<vk::raii::Semaphore> create_present_complete_semaphores(const Device& device, u64 swapchain_image_count);
+		std::vector<vk::raii::Semaphore> create_render_finished_semaphores(const Device& device, u8 max_frames_in_flight);
+		std::vector<vk::raii::Fence> create_in_flight_fences(const Device& device, u8 max_frames_in_flight);
 
 		void recreate_swapchain();
 		void record_command_buffer(u64 image_index);
@@ -56,7 +58,6 @@ namespace fluffy_fox::rendering
 			u8 max_frames_in_flight,
 			bool enable_validation_layers = false
 		);
-		~Renderer();
 
 		static Instance::Version make_version(u32 major, u32 minor, u32 patch);
 
