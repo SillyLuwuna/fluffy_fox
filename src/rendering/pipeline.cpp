@@ -1,4 +1,5 @@
 #include "rendering/pipeline.hpp"
+#include "core/log.hpp"
 
 #include "rendering/vertex.hpp"
 
@@ -6,13 +7,13 @@ using namespace fluffy_fox;
 using namespace fluffy_fox::rendering;
 
 Pipeline::Pipeline(
-	ResourceManager& resource_manager,
-	Swapchain& swapchain
+	ResourceHandle<Shader>& shader,
+	const Swapchain& swapchain
 ) :
 	descriptor_set_layout_bindings_(get_descriptor_set_layout_bindings()),
 	descriptor_set_layout_(create_descriptor_set_layout()),
 	pipeline_layout_(create_pipeline_layout()),
-	pipeline_(create_graphics_pipeline(resource_manager, swapchain))
+	pipeline_(create_graphics_pipeline(shader, swapchain))
 { }
 
 vk::raii::DescriptorSetLayout Pipeline::create_descriptor_set_layout() const
@@ -56,12 +57,10 @@ vk::raii::PipelineLayout Pipeline::create_pipeline_layout() const
 }
 
 vk::raii::Pipeline Pipeline::create_graphics_pipeline(
-	ResourceManager& resource_manager,
-	Swapchain& swapchain
+	ResourceHandle<Shader>& shader,
+	const Swapchain& swapchain
 ) const
 {
-	ResourceHandle<Shader> shader = get_shader(resource_manager);
-	if (!shader) return nullptr;
 	std::vector<vk::PipelineShaderStageCreateInfo> shader_stages = get_shader_stages(shader);
 
 	std::vector<vk::DynamicState> dynamic_states = get_dynamic_states();
@@ -105,20 +104,14 @@ vk::raii::Pipeline Pipeline::create_graphics_pipeline(
 		pipeline_rendering_create_info
 	};
 
+	// TODO with VULKAN_HPP_NO_EXCEPTIONS
+	// auto result = Device::instance().logical().createGraphicsPipeline(nullptr, pipeline_create_info_chain.get<vk::GraphicsPipelineCreateInfo>());
+	// if(!result.has_value()) ...;
+
 	return vk::raii::Pipeline(
 		Device::instance().logical(),
 		nullptr,
 		pipeline_create_info_chain.get<vk::GraphicsPipelineCreateInfo>()
-	);
-}
-
-ResourceHandle<Shader> Pipeline::get_shader(
-		ResourceManager& resource_manager
-) const
-{
-	return resource_manager.load<Shader>(
-		"shaders/slang.spv",
-		vk::ShaderStageFlagBits::eAllGraphics
 	);
 }
 
@@ -256,7 +249,7 @@ vk::PipelineColorBlendStateCreateInfo Pipeline::get_color_blend(
 }
 
 vk::PipelineRenderingCreateInfo Pipeline::get_pipeline_rendering_create_info(
-	Swapchain& swapchain
+	const Swapchain& swapchain
 ) const
 {
 	return {
@@ -264,9 +257,4 @@ vk::PipelineRenderingCreateInfo Pipeline::get_pipeline_rendering_create_info(
 		.pColorAttachmentFormats = &swapchain.surface_format().format,
 		.depthAttachmentFormat = Device::instance().depth_format()
 	};
-}
-
-bool Pipeline::is_valid() const
-{
-	return pipeline_ != nullptr;
 }

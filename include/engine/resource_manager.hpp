@@ -16,7 +16,16 @@ namespace fluffy_fox
 
 	class ResourceManager
 	{
+	public:
+		static ResourceManager& instance()
+		{
+			static ResourceManager instance;
+			return instance;
+		}
+
 	private:
+		ResourceManager() = default;
+
 		struct ResourceData
 		{
 			std::shared_ptr<Resource> resource;
@@ -68,6 +77,9 @@ namespace fluffy_fox
 		friend class ResourceHandle;
 
 	public:
+		ResourceManager(const ResourceManager&) = delete;
+		ResourceManager& operator=(const ResourceManager&) = delete;
+
 		~ResourceManager()
 		{
 			unload_all();

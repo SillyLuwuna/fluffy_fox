@@ -12,23 +12,12 @@
 #include <glm/gtx/hash.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 
-#include <chrono>
-
 #include "rendering/window.hpp"
-#include "rendering/instance.hpp"
 #include "rendering/device.hpp"
-#include "rendering/pipeline.hpp"
 #include "rendering/uniform_buffer.hpp"
 #include "rendering/descriptor_writer.hpp"
 #include "rendering/descriptor_allocator.hpp"
 #include "rendering/renderer.hpp"
-
-// TODO push constants
-// TODO instancing
-// TODO batch draw calls
-// TODO indirect drawing
-
-// TODO imports for vulkan and other libraries
 
 namespace fluffy_fox::rendering
 {
@@ -87,29 +76,39 @@ namespace fluffy_fox::rendering
 	class VulkanTutorial
 	{
 	private:
-		Window& window;
-
-		std::unique_ptr<Instance> instance;
-		std::unique_ptr<ResourceManager> resource_manager;
-		vk::raii::SurfaceKHR surface = nullptr; // FIXME
-		std::unique_ptr<Swapchain> swapchain;
-		std::unique_ptr<Pipeline> pipeline;
 		ResourceHandle<Mesh> mesh;
 		std::unique_ptr<DescriptorAllocator> descriptor_allocator;
 		std::unique_ptr<Renderer> renderer;
 
-		bool framebufferResized = false;
-
 		std::vector<GameObject> gameObjects;
-
-		void setWindowSettings()
-		{
-			window.resize_event().subscribe(&VulkanTutorial::framebufferResizeCallback, this);
-			window.focus_event().subscribe(&VulkanTutorial::onFocusEvent, this);
-		}
 
 		void setupGameObjects()
 		{
+		}
+
+	public:
+		VulkanTutorial(Window&& window)
+		{
+			u8 max_frames_in_flight = 2;
+			bool validation_layers = true;
+
+			renderer = std::make_unique<Renderer>(
+				std::move(window),
+				"demo",
+				Renderer::make_version(0, 1, 0),
+				max_frames_in_flight,
+				validation_layers
+			);
+
+			ResourceHandle<GltfFile> gltf_file = resource_manager->load<GltfFile>(MODEL_PATH);
+			mesh = resource_manager->load<Mesh>(MODEL_PATH, *resource_manager, std::move(gltf_file), 0); // FIXME only mesh 0
+			if (!mesh) { throw std::runtime_error("failed to load mesh!"); } // FIXME if this errors where it was erroring, the program freaks out
+
+			descriptor_allocator = std::make_unique<DescriptorAllocator>(
+				MAX_OBJECTS * max_frames_in_flight,
+				*pipeline
+			);
+
 			gameObjects.emplace_back(GameObject());
 			gameObjects.emplace_back(GameObject());
 			gameObjects.emplace_back(GameObject());
@@ -130,10 +129,10 @@ namespace fluffy_fox::rendering
 			{
 				gameObject.descriptorSets = descriptor_allocator->allocate(
 					*pipeline->descriptor_set_layout(),
-					MAX_FRAMES_IN_FLIGHT
+					max_frames_in_flight
 				);
 
-				for (size_t i = 0; i < MAX_FRAMES_IN_FLIGHT; i++)
+				for (size_t i = 0; i < max_frames_in_flight; i++)
 				{
 					gameObject.uniformBuffers.emplace_back(UniformBuffer<UniformBufferObject>());
 
@@ -143,80 +142,6 @@ namespace fluffy_fox::rendering
 						.update(gameObject.descriptorSets[i]);
 				}
 			}
-		}
-
-		void framebufferResizeCallback(int , int )
-		{
-			framebufferResized = true;
-		}
-
-		void onFocusEvent(bool focus)
-		{
-			if (!focus)
-			{
-				window.block_while_unfocused();
-			}
-		}
-
-	public:
-		VulkanTutorial(Window& window) : window(window)
-		{
-			u8 max_frames_in_flight = 2;
-
-			// FIXME load time
-			setWindowSettings();
-			instance = std::make_unique<Instance>("demo", Instance::make_version(0, 1, 0), true);
-			if (!instance->is_valid()) { throw std::runtime_error("failed to create instance!"); }
-
-			// FIXME the vulkan instance should be the singleton
-			// Device shouldn't be a singleton, it should be
-			// accessed through something like Instance::instance().device()
-			// either that or make Device hold the instance
-
-			resource_manager = std::make_unique<ResourceManager>();
-
-			// TODO make an overarching base class for render components, which has is_valid() method
-			if (!window.create_surface(instance->instance())) { throw std::runtime_error("failed to create window surface!"); }
-
-			Device::create(instance->instance(), *window.surface());
-			if (!Device::instance().is_valid()) { throw std::runtime_error("failed to create device!"); }
-
-			swapchain = std::make_unique<Swapchain>(window);
-			if (!swapchain->is_valid()) { throw std::runtime_error("failed to create swapchain!"); }
-
-			pipeline = std::make_unique<Pipeline>(*resource_manager, *swapchain);
-			if (!pipeline->is_valid()) { throw std::runtime_error("failed to create pipeline!"); }
-
-			ResourceHandle<GltfFile> gltf_file = resource_manager->load<GltfFile>(MODEL_PATH);
-			mesh = resource_manager->load<Mesh>(MODEL_PATH, *resource_manager, std::move(gltf_file), 0); // FIXME only mesh 0
-			if (!mesh) { throw std::runtime_error("failed to load mesh!"); } // FIXME if this errors where it was erroring, the program freaks out
-
-			descriptor_allocator = std::make_unique<DescriptorAllocator>(
-				MAX_OBJECTS * max_frames_in_flight,
-				*pipeline
-			);
-
-			setupGameObjects();
-
-			renderer = std::make_unique<Renderer>(max_frames_in_flight);
-			if (!renderer->is_valid()) { throw std::runtime_error("failed to create renderer!"); }
-		}
-
-		~VulkanTutorial()
-		{
-			gameObjects.clear();
-
-			surface = window.take_surface(); // FIXME
-
-			// FIXME
-			descriptor_allocator = nullptr;
-			mesh = nullptr;
-			pipeline = nullptr;
-			swapchain = nullptr;
-			resource_manager = nullptr;
-			Device::release(); // FIXME not very clean
-
-			// window.destroy_surface();
 		}
 
 		void run()

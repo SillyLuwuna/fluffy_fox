@@ -27,12 +27,8 @@ namespace fluffy_fox::rendering
 		vk::raii::PipelineLayout create_pipeline_layout() const;
 
 		vk::raii::Pipeline create_graphics_pipeline(
-			ResourceManager& resource_manager,
-			Swapchain& swapchain
-		) const;
-
-		ResourceHandle<Shader> get_shader(
-			ResourceManager& resource_manager
+			ResourceHandle<Shader>& shader,
+			const Swapchain& swapchain
 		) const;
 
 		std::vector<vk::PipelineShaderStageCreateInfo> get_shader_stages(
@@ -62,13 +58,13 @@ namespace fluffy_fox::rendering
 		) const;
 
 		vk::PipelineRenderingCreateInfo get_pipeline_rendering_create_info(
-			Swapchain& swapchain
+			const Swapchain& swapchain
 		) const;
 
 	public:
 		Pipeline(
-			ResourceManager& resource_manager,
-			Swapchain& swapchain
+			ResourceHandle<Shader>& shader,
+			const Swapchain& swapchain
 		);
 
 		bool is_valid() const;

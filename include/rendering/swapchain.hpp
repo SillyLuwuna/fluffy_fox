@@ -36,14 +36,14 @@ namespace fluffy_fox::rendering
 	public:
 		Swapchain(const Window& window);
 
+		// TODO make everything const? like surface_format()
 		inline vk::Extent2D& extent() { return extent_; }
-		inline vk::SurfaceFormatKHR& surface_format() { return surface_format_; }
+		inline const vk::SurfaceFormatKHR& surface_format() const { return surface_format_; }
 		inline vk::raii::SwapchainKHR& swapchain() { return swapchain_; }
 		inline std::vector<vk::Image>& images() { return images_; }
 		inline std::vector<vk::raii::ImageView>& image_views() { return image_views_; }
 
 		void recreate(const Window& window);
-		bool is_valid() const;
 
 		inline GpuImage& color() { return color_; }
 		inline GpuImage& depth() { return depth_; }

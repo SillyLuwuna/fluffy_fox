@@ -1,11 +1,7 @@
-#include <iostream>
-#include <stdexcept>
-
 #include <fluff/events.hpp>
 
 #include "rendering/window.hpp"
-#include "spdlog/spdlog.h"
-#include "rendering/renderer.hpp"
+#include "core/log.hpp"
 
 using namespace fluffy_fox::rendering;
 
@@ -13,21 +9,13 @@ Window::Window(const std::string& name, i32 width, i32 height) :
 	width_(width),
 	height_(height),
 	window_(nullptr),
-	attached_renderer_(nullptr),
 	waiting_for_focus_(false),
 	surface_(nullptr)
 {
-	// if (Renderer::instance().is_running())
-	// {
-	// 	spdlog::critical("glfx does not support multiple instantiations, limiting to one window");
-	// 	throw std::runtime_error("glfx does not support multiple instantiations, limiting to one window");
-	// }
-
-	glfwInitHint(GLFW_PLATFORM, GLFW_PLATFORM_X11); // FIXME remove this line
+	// glfwInitHint(GLFW_PLATFORM, GLFW_PLATFORM_X11); // FIXME remove this line
 	if (!glfwInit())
 	{
-		spdlog::critical("could not initialize glfw");
-		throw std::runtime_error("could not initialize glfw");
+		log::fatal("could not initialize glfw");
 	}
 
 	glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);
@@ -36,8 +24,7 @@ Window::Window(const std::string& name, i32 width, i32 height) :
 	if (!window_)
 	{
 		glfwTerminate();
-		spdlog::critical("could not create window");
-		throw std::runtime_error("could not create window");
+		log::fatal("could not create window");
 	}
 
 	setup_events();
@@ -67,49 +54,47 @@ void Window::focus_callback(GLFWwindow* window, i32 focused)
 
 Window::~Window()
 {
-	// if (attached_renderer_)
-	// {
-	// 	attached_renderer_->stop();
-	// }
 	glfwDestroyWindow(window_);
 	glfwTerminate();
 }
 
+Window::Window(Window&& other) :
+	width_(other.width_),
+	height_(other.height_),
+	window_(other.window_),
+	resize_event_(std::move(other.resize_event_)),
+	focus_event_(std::move(other.focus_event_)),
+	waiting_for_focus_(other.waiting_for_focus_),
+	surface_(std::move(other.surface_))
+{
+	other.window_ = nullptr;
+	other.surface_ = nullptr;
+}
+
+Window& Window::operator=(Window&& other)
+{
+	width_ = other.width_;
+	height_ = other.height_;
+	window_ = other.window_;
+	resize_event_ = std::move(other.resize_event_);
+	focus_event_ = std::move(other.focus_event_);
+	waiting_for_focus_ = other.waiting_for_focus_;
+	surface_ = std::move(other.surface_);
+
+	other.window_ = nullptr;
+	other.surface_ = nullptr;
+
+	return *this;
+}
+
 void Window::start_event_loop()
 {
-	if (!attached_renderer_)
-	{
-		spdlog::error("cannot execute event loop without an attached renderer");
-		throw std::runtime_error("cannot execute event loop without an attached renderer");
-	}
-
-	// if (!attached_renderer_->is_running())
-	// {
-	// 	spdlog::error("cannot execute event loop without renderer running");
-	// 	throw std::runtime_error("cannot execute event loop without renderer running");
-	// }
-
-	// while (!glfwWindowShouldClose(window_) && attached_renderer_->is_running())
-	// {
-	// 	glfwPollEvents();
-	// 	attached_renderer_->render_frame(); //TODO should probably be calling something else
-	// }
 	while (!glfwWindowShouldClose(window_))
 	{
 		glfwPollEvents();
 	}
 
-	spdlog::info("closing window");
-}
-
-void Window::attach_renderer(Renderer& renderer)
-{
-	attached_renderer_ = &renderer;
-}
-
-void Window::detach_renderer()
-{
-	attached_renderer_ = nullptr;
+	log::info("closing window");
 }
 
 void Window::block_while_minimized()
@@ -120,7 +105,6 @@ void Window::block_while_minimized()
 
 	while (width == 0 || height == 0)
 	{
-		std::cout << "owo\n";
 		glfwWaitEvents();
 		glfwGetFramebufferSize(window_, &width, &height);
 	}
@@ -154,6 +138,12 @@ std::vector<std::string> Window::get_required_extensions()
 // returns nullptr when surface
 bool Window::create_surface(vk::raii::Instance& vulkan_instance)
 {
+	if (surface_ != nullptr)
+	{
+		log::warn("Window: attempt at overwriting window surface.");
+		return false;
+	}
+
 	VkSurfaceKHR surface;
 	bool success = glfwCreateWindowSurface(*vulkan_instance, window_, nullptr, &surface) == 0;
 

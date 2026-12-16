@@ -1,16 +1,47 @@
 #include "rendering/renderer.hpp"
 #include "rendering/device.hpp"
+#include "core/log.hpp"
 
 using namespace fluffy_fox::rendering;
 
-Renderer::Renderer(u8 max_frames_in_flight) :
+// TODO device is singleton but instance isn't!? wrong.
+Renderer::Renderer(
+	Window&& window,
+	const std::string& app_name,
+	Instance::Version version,
+	u8 max_frames_in_flight,
+	bool enable_validation_layers
+) :
 	max_frames_in_flight_(max_frames_in_flight),
 	curr_frame_(0),
+	window_(std::move(window)),
+	instance_(app_name, version, enable_validation_layers),
+	swapchain_([&] {
+			if (!window.create_surface(instance_.instance())) log::fatal("Renderer: could not create window surface.");
+			Device::create(instance_.instance(), *window.surface());
+			return Swapchain(window_);
+	}()),
+	pipeline_(create_pipeline(swapchain_)),
 	commands_(create_commands(max_frames_in_flight)),
-	present_complete_semaphores_(create_present_complete_semaphores(swapchain_->images().size())),
+	present_complete_semaphores_(create_present_complete_semaphores(swapchain_.images().size())),
 	render_finished_semaphores_(create_render_finished_semaphores(max_frames_in_flight)),
-	in_flight_fences_(create_in_flight_fences(max_frames_in_flight))
-{ }
+	in_flight_fences_(create_in_flight_fences(max_frames_in_flight)),
+	framebuffer_resized_(false)
+{
+	set_window_settings();
+}
+
+Pipeline Renderer::create_pipeline(Swapchain& swapchain) const
+{
+	ResourceHandle<Shader> shader = ResourceManager::instance().load<Shader>(
+		"shaders/slang.spv",
+		vk::ShaderStageFlagBits::eAllGraphics
+	);
+
+	if (!shader) log::fatal("Pipeline: could not get shader.");
+
+	return Pipeline(shader, swapchain);
+}
 
 std::vector<Command> Renderer::create_commands(u8 max_frames_in_flight) const
 {
@@ -21,6 +52,8 @@ std::vector<Command> Renderer::create_commands(u8 max_frames_in_flight) const
 	{
 		commands.emplace_back(Device::instance().graphics_command_pool());
 	}
+
+	if (commands.empty()) log::fatal("Renderer: could not create commands.");
 
 	return commands;
 }
@@ -68,19 +101,13 @@ std::vector<vk::raii::Fence> Renderer::create_in_flight_fences(u8 max_frames_in_
 	return fences;
 }
 
-bool Renderer::is_valid() const
-{
-	return !commands_.empty();
-}
-
-bool Renderer::recreate_swapchain()
+void Renderer::recreate_swapchain()
 {
 	window_.block_while_minimized();
 	// PERF slow, instead of waiting, just pass the old swapchain as oldSwapchain in the new swapchain
 	// and destroy the old swapchain as soon as we're finished using it
 	Device::instance().logical().waitIdle();
-	swapchain_->recreate(window_);
-	return swapchain_.is_valid();
+	swapchain_.recreate(window_);
 }
 
 void Renderer::record_command_buffer(u64 image_index)
@@ -90,7 +117,7 @@ void Renderer::record_command_buffer(u64 image_index)
 	command.begin();
 
 	command.transition_image_layout(
-		*swapchain_->images()[image_index],
+		swapchain_.images()[image_index],
 		vk::ImageLayout::eUndefined,
 		vk::ImageLayout::eColorAttachmentOptimal,
 		{},
@@ -101,8 +128,8 @@ void Renderer::record_command_buffer(u64 image_index)
 		1
 	);
 
-	transition_image_layout(
-		*swapchain_->color().image,
+	command.transition_image_layout(
+		*swapchain_.color().image,
 		vk::ImageLayout::eUndefined,
 		vk::ImageLayout::eColorAttachmentOptimal,
 		vk::AccessFlagBits2::eColorAttachmentWrite,
@@ -113,8 +140,8 @@ void Renderer::record_command_buffer(u64 image_index)
 		1
 	);
 
-	transition_image_layout(
-		*swapchain_->depth().image,
+	command.transition_image_layout(
+		*swapchain_.depth().image,
 		vk::ImageLayout::eUndefined,
 		vk::ImageLayout::eDepthAttachmentOptimal,
 		vk::AccessFlagBits2::eDepthStencilAttachmentWrite,
@@ -129,10 +156,10 @@ void Renderer::record_command_buffer(u64 image_index)
 	vk::ClearValue clear_depth = vk::ClearDepthStencilValue(1.0f, 0);
 
 	vk::RenderingAttachmentInfo color_attachment_info = {
-		.imageView = swapchain_->color().view,
+		.imageView = swapchain_.color().view,
 		.imageLayout = vk::ImageLayout::eColorAttachmentOptimal,
 		.resolveMode = vk::ResolveModeFlagBits::eAverage,
-		.resolveImageView = swapchain_->image_views()[image_index],
+		.resolveImageView = swapchain_.image_views()[image_index],
 		.resolveImageLayout = vk::ImageLayout::eColorAttachmentOptimal,
 		.loadOp = vk::AttachmentLoadOp::eClear,
 		.storeOp = vk::AttachmentStoreOp::eStore,
@@ -140,7 +167,7 @@ void Renderer::record_command_buffer(u64 image_index)
 	};
 
 	vk::RenderingAttachmentInfo depth_attachment_info = {
-		.imageView = swapchain_->depth().view,
+		.imageView = swapchain_.depth().view,
 		.imageLayout = vk::ImageLayout::eDepthAttachmentOptimal,
 		.loadOp = vk::AttachmentLoadOp::eClear,
 		.storeOp = vk::AttachmentStoreOp::eDontCare,
@@ -150,7 +177,7 @@ void Renderer::record_command_buffer(u64 image_index)
 	vk::RenderingInfo rendering_info = {
 		.renderArea = {
 			.offset = {0, 0},
-			.extent = swapchain_->extent()
+			.extent = swapchain_.extent()
 		},
 		.layerCount = 1,
 		.colorAttachmentCount = 1,
@@ -159,50 +186,50 @@ void Renderer::record_command_buffer(u64 image_index)
 	};
 
 	command.command_buffer().beginRendering(rendering_info);
-	command.command_buffer().bindPipeline(vk::PipelineBindPoint::eGraphics, *pipeline_->pipeline());
+	command.command_buffer().bindPipeline(vk::PipelineBindPoint::eGraphics, *pipeline_.pipeline());
 
 	// TODO change mesh_ so that it can hold several meshes to be drawn
-	command.command_buffer().bindVertexBuffers(0, *mesh_->vertex_buffers()[0].buffer, {0}); // FIXME only for primitive 0, literally accepts an array
-	command.command_buffer().bindIndexBuffer(mesh_->geometry()[0].index_buffer(), 0, vk::IndexTypeValue<u32>::value); // FIXME only for primitive 0
+	// command.command_buffer().bindVertexBuffers(0, *mesh_->vertex_buffers()[0].buffer, {0}); // FIXME only for primitive 0, literally accepts an array
+	// command.command_buffer().bindIndexBuffer(mesh_->geometry()[0].index_buffer(), 0, vk::IndexTypeValue<u32>::value); // FIXME only for primitive 0
 
 	vk::Viewport viewport {
 		.x = 0.0f,
 		// .y = 0.0f,
-		.y = static_cast<float>(swapchain_->extent().height), // because of glm, to flip Y coordinate
-		.width = static_cast<float>(swapchain_->extent().width),
-		.height = -static_cast<float>(swapchain_->extent().height), // minus sign because of glm, which assumes Y coordinate is flipped
-		// .height = static_cast<float>(swapchain->extent().height),
+		.y = static_cast<float>(swapchain_.extent().height), // because of glm, to flip Y coordinate
+		.width = static_cast<float>(swapchain_.extent().width),
+		.height = -static_cast<float>(swapchain_.extent().height), // minus sign because of glm, which assumes Y coordinate is flipped
+		// .height = static_cast<float>(swapchain.extent().height),
 		.minDepth = 0.0f,
 		.maxDepth = 1.0f
 	};
 
 	vk::Rect2D scissor {
 		.offset = vk::Offset2D { 0, 0 },
-		.extent = swapchain_->extent()
+		.extent = swapchain_.extent()
 	};
 
 	command.command_buffer().setViewport(0, viewport);
 	command.command_buffer().setScissor(0, scissor);
 
 	// TODO change from game object to more general approach
-	for (const auto& game_object : game_objects_)
-	{
-		command.command_buffer().bindDescriptorSets(
-			vk::PipelineBindPoint::eGraphics,
-			pipeline_->layout(),
-			0,
-			*game_object.descriptorSets[curr_frame_],
-			nullptr
-		);
-
-		command.command_buffer().drawIndexed(mesh_->geometry()[0].index_count(), 1, 0, 0, 0); // FIXME only for primitive 0
-	}
+	// for (const auto& game_object : game_objects_)
+	// {
+	// 	command.command_buffer().bindDescriptorSets(
+	// 		vk::PipelineBindPoint::eGraphics,
+	// 		pipeline_.layout(),
+	// 		0,
+	// 		*game_object.descriptorSets[curr_frame_],
+	// 		nullptr
+	// 	);
+	//
+	// 	command.command_buffer().drawIndexed(mesh_->geometry()[0].index_count(), 1, 0, 0, 0); // FIXME only for primitive 0
+	// }
 
 	command.command_buffer().endRendering();
 
 
 	command.transition_image_layout(
-		swapchain->images()[image_index],
+		swapchain_.images()[image_index],
 		vk::ImageLayout::eColorAttachmentOptimal,
 		vk::ImageLayout::ePresentSrcKHR,
 		vk::AccessFlagBits2::eColorAttachmentWrite,
@@ -219,55 +246,64 @@ void Renderer::record_command_buffer(u64 image_index)
 void update_uniform_buffers()
 {
 	// FIXME change variable names and make it into a working function
+	// TODO
 
 	// PERF using a UBO this way is not the most efficient way to pass frequently changing values to the shader.
 	// a more efficient way to pass a small buffer of data to shaders is "push constants".
-	static auto startTime = std::chrono::high_resolution_clock::now();
-	auto currentTime = std::chrono::high_resolution_clock::now();
-	float time = std::chrono::duration<float, std::chrono::seconds::period>(currentTime - startTime).count();
-
-	glm::mat4 view = glm::lookAt(glm::vec3(2.0f, 2.0f, 2.0f), glm::vec3(0.0f, 0.0f, 0.0f), glm::vec3(0.0f, 0.0f, 1.0f));
-	glm::mat4 proj = glm::perspective(glm::radians(45.0f), static_cast<float>(swapchain->extent().width) / static_cast<float>(swapchain->extent().height), 0.1f, 10.0f);
-
-	for (auto& gameObject : gameObjects)
-	{
-		// gameObject.rotation.y += 0.001f;
-
-		glm::mat4 initialRotation = glm::rotate(glm::mat4(1.0f), time * glm::radians(90.0f), glm::vec3(0.0f, 0.0f, 1.0f));
-		glm::mat4 model = gameObject.getModelMatrix() * initialRotation;
-
-		UniformBufferObject ubo {
-			.model = model,
-			.view = view,
-			.proj = proj
-		};
-
-		gameObject.uniformBuffers[frameIndex].set(ubo);
-	}
+	// static auto startTime = std::chrono::high_resolution_clock::now();
+	// auto currentTime = std::chrono::high_resolution_clock::now();
+	// float time = std::chrono::duration<float, std::chrono::seconds::period>(currentTime - startTime).count();
+	//
+	// glm::mat4 view = glm::lookAt(glm::vec3(2.0f, 2.0f, 2.0f), glm::vec3(0.0f, 0.0f, 0.0f), glm::vec3(0.0f, 0.0f, 1.0f));
+	// glm::mat4 proj = glm::perspective(glm::radians(45.0f), static_cast<float>(swapchain->extent().width) / static_cast<float>(swapchain->extent().height), 0.1f, 10.0f);
+	//
+	// for (auto& gameObject : gameObjects)
+	// {
+	// 	// gameObject.rotation.y += 0.001f;
+	//
+	// 	glm::mat4 initialRotation = glm::rotate(glm::mat4(1.0f), time * glm::radians(90.0f), glm::vec3(0.0f, 0.0f, 1.0f));
+	// 	glm::mat4 model = gameObject.getModelMatrix() * initialRotation;
+	//
+	// 	UniformBufferObject ubo {
+	// 		.model = model,
+	// 		.view = view,
+	// 		.proj = proj
+	// 	};
+	//
+	// 	gameObject.uniformBuffers[frameIndex].set(ubo);
+	// }
 }
 
-bool Renderer::draw()
+void Renderer::draw()
 {
+	// NOTE: when early returning, frame doesn't get incremented.
 	auto fence_result = Device::instance().logical().waitForFences(
 		*in_flight_fences_[curr_frame_],
 		true,
 		std::numeric_limits<u64>::max()
 	);
-	if (fence_result != vk::Result::eSuccess) return false;
+	if (fence_result != vk::Result::eSuccess)
+	{
+		log::warn("Renderer: error while waiting for fence.");
+		return;
+	}
 
-	auto [result, image_index] = swapchain_->swapchain().acquireNextImage(
+	auto [result, image_index] = swapchain_.swapchain().acquireNextImage(
 		std::numeric_limits<u64>::max(),
 		present_complete_semaphores_[curr_frame_],
 		nullptr
 	);
 	if (result == vk::Result::eErrorOutOfDateKHR)
 	{
-		framebuffer_resized = false;
-		return recreate_swapchain();
+		framebuffer_resized_ = false;
+		recreate_swapchain();
+		log::info("Renderer: recreating swapchain");
+		return;
 	}
 	else if (result != vk::Result::eSuccess && result != vk::Result::eSuboptimalKHR)
 	{
-		return false;
+		log::error("Renderer: could not acquire next swapchain image.");
+		return;
 	}
 
 	update_uniform_buffers(); // TODO make function that can dynamically update uniform buffers
@@ -294,25 +330,53 @@ bool Renderer::draw()
 		.waitSemaphoreCount = 1,
 		.pWaitSemaphores = &*render_finished_semaphores_[image_index],
 		.swapchainCount = 1,
-		.pSwapchains = &*swapchain->swapchain(),
+		.pSwapchains = &*swapchain_.swapchain(),
 		.pImageIndices = &image_index,
 		.pResults = nullptr
 	};
 
 	result = Device::instance().graphics().presentKHR(present_info_khr);
-	if ((result == vk::Result::eSuboptimalKHR) || (result == vk::Result::eErrorOutOfDateKHR) || framebuffer_resized)
+	if ((result == vk::Result::eSuboptimalKHR) || (result == vk::Result::eErrorOutOfDateKHR) || framebuffer_resized_)
 	{
-		framebuffer_resized = false;
-		if (!recreate_swapchain()) return false;
+		framebuffer_resized_ = false;
+		recreate_swapchain();
 	}
 	else if (result != vk::Result::eSuccess)
 	{
-		return false;
+		log::error("Renderer: error presenting.");
+		return;
 	}
 
 	curr_frame_ = (curr_frame_ + 1) % max_frames_in_flight_;
+}
 
-	return true;
+Renderer::~Renderer()
+{
+	Device::release(); // do this AFTER other things have been disposed...
+}
+
+void Renderer::set_window_settings()
+{
+	window_.resize_event().subscribe(&Renderer::on_window_resize, this);
+	window_.focus_event().subscribe(&Renderer::on_window_focus, this);
+}
+
+void Renderer::on_window_resize(i32, i32)
+{
+	framebuffer_resized_ = true;
+}
+
+void Renderer::on_window_focus(bool focus)
+{
+	if (!focus)
+	{
+		window_.block_while_unfocused();
+	}
+}
+
+Instance::Version Renderer::make_version(u32 major, u32 minor, u32 patch)
+{
+	return VK_MAKE_VERSION(major, minor, patch);
 }
 
 // void Renderer::render_frame()

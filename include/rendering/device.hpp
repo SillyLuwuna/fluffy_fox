@@ -107,7 +107,6 @@ namespace fluffy_fox::rendering
 
 		inline vk::raii::PhysicalDevice& physical() { return physical_device_; } // TODO remove
 		inline vk::raii::Device& logical() { return device_; } // TODO remove
-		bool is_valid();
 
 		inline vk::raii::Queue& graphics() { return graphics_.queue.value(); }
 		inline vk::raii::Queue& present() { return present_.queue.value(); }

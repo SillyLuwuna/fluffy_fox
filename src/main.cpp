@@ -31,6 +31,13 @@ void setup_logger()
 	spdlog::set_default_logger(logger);
 }
 
+// TODO push constants
+// TODO instancing
+// TODO batch draw calls
+// TODO indirect drawing
+
+// TODO imports for vulkan and other libraries
+
 int main()
 {
 	setup_logger();
@@ -39,7 +46,7 @@ int main()
 
 	try
 	{
-		VulkanTutorial app(window);
+		VulkanTutorial app(std::move(window));
 		app.run();
 	}
 	catch (const std::exception& e)

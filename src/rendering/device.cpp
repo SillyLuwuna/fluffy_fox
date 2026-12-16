@@ -1,4 +1,5 @@
 #include "rendering/device.hpp"
+#include "core/log.hpp"
 
 using namespace fluffy_fox::rendering;
 Device::Device() :
@@ -29,11 +30,10 @@ void Device::init(vk::raii::Instance& instance, vk::SurfaceKHR surface)
 	// just the same queue/command_pool
 }
 
-// returns nullptr if there is no suitable device
 vk::raii::PhysicalDevice Device::choose_physical_device(vk::raii::Instance& instance)
 {
 	auto physical_devices = instance.enumeratePhysicalDevices();
-	if (physical_devices.empty()) return nullptr;
+	if (physical_devices.empty()) log::fatal("Device: could not find any GPU.");
 
 	vk::raii::PhysicalDevice chosen_device = nullptr;
 	i32 score = -1;
@@ -50,6 +50,8 @@ vk::raii::PhysicalDevice Device::choose_physical_device(vk::raii::Instance& inst
 			score = curr_score;
 		}
 	}
+
+	if (chosen_device == nullptr) log::fatal("Device: could not find suitable GPU.");
 
 	return chosen_device;
 }
@@ -151,11 +153,8 @@ i32 Device::device_score(vk::raii::PhysicalDevice& device)
 	return score;
 }
 
-// returns nullptr if error
 vk::raii::Device Device::create_logical_device(vk::raii::PhysicalDevice& physical_device, vk::SurfaceKHR surface)
 {
-	if (physical_device == nullptr) return nullptr;
-
 	FeatureChain feature_chain = get_desired_feature_chain();
 	std::vector<const char*> required_device_extensions = get_logical_device_required_extensions();
 	std::vector<vk::DeviceQueueCreateInfo> queue_create_infos = get_queue_create_infos(surface);
@@ -432,11 +431,6 @@ vk::SampleCountFlagBits Device::get_max_usable_msaa_sample_count() const
 	return vk::SampleCountFlagBits::e1;
 }
 
-bool Device::is_valid()
-{
-	return (physical_device_ != nullptr) && (device_ != nullptr);
-}
-
 vk::Format Device::find_depth_format() const
 {
 	return find_supported_format(
@@ -467,8 +461,7 @@ vk::Format Device::find_supported_format(
 		}
 	}
 
-	// FIXME remove exception
-	throw std::runtime_error("failed to find supported format!");
+	log::fatal("Device: could not find supported format.");
 }
 
 // returns ~0u when errored

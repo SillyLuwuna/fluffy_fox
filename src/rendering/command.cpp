@@ -1,4 +1,5 @@
 #include "rendering/command.hpp"
+#include "core/log.hpp"
 using namespace fluffy_fox::rendering;
 
 Command::Command(vk::raii::CommandPool& command_pool) :
@@ -117,7 +118,7 @@ void Command::generate_mipmaps(GpuImage& image)
 	vk::FormatProperties format_properties = Device::instance().physical().getFormatProperties(image.format);
 	if (!(format_properties.optimalTilingFeatures & vk::FormatFeatureFlagBits::eSampledImageFilterLinear))
 	{
-		throw std::runtime_error("texture image format does not support linear blitting!");
+		log::fatal("Command: texture image format does not support linear blitting!");
 	}
 
 	vk::ImageMemoryBarrier barrier = {

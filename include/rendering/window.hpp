@@ -12,15 +12,12 @@ using namespace fluff::types;
 
 namespace fluffy_fox::rendering
 {
-	class Renderer;
-
 	class Window
 	{
 	private:
 		i32 width_;
 		i32 height_;
 		GLFWwindow* window_;
-		Renderer* attached_renderer_;
 		fluff::Event<i32, i32> resize_event_;
 		fluff::Event<bool> focus_event_;
 		bool waiting_for_focus_;
@@ -32,20 +29,19 @@ namespace fluffy_fox::rendering
 
 	public:
 		Window(const Window&) = delete;
-		Window(Window&&) = delete;
 		Window& operator=(const Window&) = delete;
-		Window& operator=(Window&&) = delete;
 
 		Window(const std::string& name, i32 width, i32 height);
 		~Window();
+
+		Window(Window&&);
+		Window& operator=(Window&&);
 
 		inline GLFWwindow* get_handle() const { return window_; }
 		inline i32 width() const { return width_; }
 		inline i32 height() const { return height_; }
 
 		void start_event_loop();
-		void attach_renderer(Renderer& renderer);
-		void detach_renderer();
 
 		inline fluff::Event<i32, i32>& resize_event() { return resize_event_; }
 		inline fluff::Event<bool>& focus_event() { return focus_event_; }
@@ -57,7 +53,7 @@ namespace fluffy_fox::rendering
 
 		bool create_surface(vk::raii::Instance& vulkan_instance);
 		inline const vk::raii::SurfaceKHR& surface() const { return surface_; } // FIXME the ownership shouldn't be on Window, but the creation should
-		inline vk::raii::SurfaceKHR take_surface() { return std::move(surface_); } // FIXME
+		inline vk::raii::SurfaceKHR take_surface() { return std::move(surface_); } // FIXME remove this
 		void destroy_surface(); // FIXME
 
 		// width and height

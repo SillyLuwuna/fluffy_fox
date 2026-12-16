@@ -174,9 +174,3 @@ GpuImage Swapchain::create_depth_image() const
 		vk::MemoryPropertyFlagBits::eDeviceLocal
 	);
 }
-
-bool Swapchain::is_valid() const
-{
-	// return color_.is_valid() && depth_.is_valid();
-	return true; // FIXME
-}

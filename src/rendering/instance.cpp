@@ -1,4 +1,5 @@
 #include "rendering/instance.hpp"
+#include "core/log.hpp"
 
 #include <iostream>
 #define GLFW_INCLUDE_VULKAN
@@ -7,7 +8,6 @@
 using namespace fluffy_fox::rendering;
 
 Instance::Instance(const std::string& app_name, Version version, bool enable_validation_layers) :
-	is_valid_(true),
 	instance_(create_instance(app_name, version, enable_validation_layers)),
 	debug_messenger_(create_debug_messenger(instance_, enable_validation_layers))
 {
@@ -18,10 +18,13 @@ vk::raii::Instance Instance::create_instance(const std::string& app_name, Versio
 {
 	std::vector<const char*> required_layers = get_required_layers(enable_validation_layers);
 	std::vector<const char*> required_extensions = get_required_extensions(enable_validation_layers);
-	if (!has_required_layers(required_layers) || !has_required_extensions(required_extensions))
+	if (!has_required_layers(required_layers))
 	{
-		is_valid_ = false;
-		return nullptr;
+		log::fatal("Instance: required layers are not available.");
+	}
+	else if (!has_required_extensions(required_extensions))
+	{
+		log::fatal("Instance: required extensions are not available.");
 	}
 
 	vk::ApplicationInfo app_info {
@@ -99,12 +102,13 @@ bool Instance::has_required_layers(const std::vector<const char*>& required_laye
 
 	if (!missing_layers.empty())
 	{
-		std::cerr << "Required layer(s) not supported: " + std::string(missing_layers[0]);
+		std::string error = "Required layer(s) not supported: " + std::string(missing_layers[0]);
 		for (u64 i = 1; i < missing_layers.size(); i++)
 		{
-			std::cerr << ", " + std::string(missing_layers[i]);
+			error += ", " + std::string(missing_layers[i]);
 		}
-		std::cerr << ".\n";
+		error += ".";
+		log::error(error);
 
 		return false;
 	}
@@ -137,12 +141,13 @@ bool Instance::has_required_extensions(const std::vector<const char*>& required_
 
 	if (!missing_extensions.empty())
 	{
-		std::cerr << "Required extension(s) not supported: " + std::string(missing_extensions[0]);
+		std::string error = "Required extension(s) not supported: " + std::string(missing_extensions[0]);
 		for (u64 i = 1; i < missing_extensions.size(); i++)
 		{
-			std::cerr << ", " + std::string(missing_extensions[i]);
+			error += ", " + std::string(missing_extensions[i]);
 		}
-		std::cerr << ".\n";
+		error += ".";
+		log::error(error);
 
 		return false;
 	}
@@ -189,7 +194,3 @@ VKAPI_ATTR vk::Bool32 VKAPI_CALL Instance::debug_callback(
 	return vk::False;
 }
 
-Instance::Version Instance::make_version(u32 major, u32 minor, u32 patch)
-{
-	return VK_MAKE_VERSION(major, minor, patch);
-}

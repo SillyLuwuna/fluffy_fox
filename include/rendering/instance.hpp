@@ -12,10 +12,10 @@ namespace fluffy_fox::rendering
 {
 	class Instance
 	{
+	public:
 		using Version = u32;
 
 	private:
-		bool is_valid_;
 		vk::raii::Context context_;
 		vk::raii::Instance instance_;
 		vk::raii::DebugUtilsMessengerEXT debug_messenger_;
@@ -36,9 +36,7 @@ namespace fluffy_fox::rendering
 
 	public:
 		Instance(const std::string& app_name, Version version, bool enable_validation_layers = false);
-		constexpr bool is_valid() const { return is_valid_; }
 
-		static Version make_version(u32 major, u32 minor, u32 patch);
 		constexpr vk::raii::Instance& instance() { return instance_; }
 	};
 }
