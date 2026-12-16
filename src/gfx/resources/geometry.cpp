@@ -1,4 +1,4 @@
-#include "engine/resources/geometry.hpp"
+#include "gfx/resources/geometry.hpp"
 
 #include "gfx/gpu.hpp"
 
@@ -14,12 +14,12 @@ using namespace fluffy_fox;
 // 	is_valid_(false)
 // { }
 
-Geometry::Geometry(GltfFile& gltf_file, const tg3_primitive& primitive) :
+Geometry::Geometry(const Device& device, GltfFile& gltf_file, const tg3_primitive& primitive) :
 	// vertex_buffer_(GpuBuffer::empty()),
 	vertex_count_(0),
 	index_buffer_(GpuBuffer::empty()),
 	index_count_(0),
-	is_valid_(load(gltf_file, primitive))
+	is_valid_(load(device, gltf_file, primitive))
 { }
 
 Geometry::Geometry(Geometry&& other) :
@@ -39,7 +39,7 @@ Geometry::~Geometry()
 	index_count_ = 0;
 }
 
-bool Geometry::load(GltfFile& gltf_file, const tg3_primitive& primitive)
+bool Geometry::load(const Device& device, GltfFile& gltf_file, const tg3_primitive& primitive)
 {
 	assert(primitive.mode == TG3_MODE_TRIANGLES || primitive.mode == -1);
 
@@ -50,7 +50,7 @@ bool Geometry::load(GltfFile& gltf_file, const tg3_primitive& primitive)
 	// vertex_buffer_ = Gpu::upload(vertices, vk::BufferUsageFlagBits::eVertexBuffer);
 	vertex_count_ = vertices_.size();
 
-	index_buffer_ = Gpu::upload(indices, vk::BufferUsageFlagBits::eIndexBuffer);
+	index_buffer_ = Gpu::upload(device, indices, vk::BufferUsageFlagBits::eIndexBuffer);
 	index_count_ = indices.size();
 
 	return true;

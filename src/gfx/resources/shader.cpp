@@ -1,4 +1,4 @@
-#include "engine/resources/shader.hpp"
+#include "gfx/resources/shader.hpp"
 #include <fstream>
 
 #include "fluff/types.hpp"
@@ -6,8 +6,9 @@ using namespace fluff::types;
 
 using namespace fluffy_fox;
 
-Shader::Shader(const std::string& id, vk::ShaderStageFlagBits shader_stage) :
+Shader::Shader(const std::string& id, const Device& device, vk::ShaderStageFlagBits shader_stage) :
 	Resource(id),
+	device_(device),
 	shader_module_(nullptr),
 	stage_(shader_stage)
 {
@@ -29,7 +30,7 @@ bool Shader::do_load()
 		.pCode = reinterpret_cast<const u32*>(shader_code.data())
 	};
 
-	shader_module_ = vk::raii::ShaderModule(Device::instance().logical(), create_info);
+	shader_module_ = vk::raii::ShaderModule(device_.logical(), create_info);
 
 	return true;
 }

@@ -1,4 +1,4 @@
-#include "engine/resources/gltf_file.hpp"
+#include "gfx/resources/gltf_file.hpp"
 #include <iostream>
 
 using namespace fluffy_fox;

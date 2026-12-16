@@ -1,7 +1,7 @@
 #pragma once
 
 #include "engine/resource_manager.hpp"
-#include "engine/resources/shader.hpp"
+#include "gfx/resources/shader.hpp"
 #include "gfx/device.hpp"
 #include "gfx/swapchain.hpp"
 #define VULKAN_HPP_NO_STRUCT_CONSTRUCTORS

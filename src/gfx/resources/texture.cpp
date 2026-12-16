@@ -1,10 +1,11 @@
-#include "engine/resources/texture.hpp"
+#include "gfx/resources/texture.hpp"
 #include <cmath>
 
 using namespace fluffy_fox;
 
-Texture::Texture(const std::string& id, const std::string& base_dir, ResourceHandle<GltfFile> gltf_file, u32 mesh_idx, u32 primitive_idx) :
+Texture::Texture(const std::string& id, const Device& device, const std::string& base_dir, ResourceHandle<GltfFile> gltf_file, u32 mesh_idx, u32 primitive_idx) :
 	Resource(id),
+	device_(device),
 	base_dir_(base_dir),
 	gltf_file_(std::move(gltf_file)),
 	mesh_idx_(mesh_idx),
@@ -35,8 +36,8 @@ bool Texture::do_load()
 
 	mip_levels_ = get_mip_levels(image_.width, image_.height);
 	if (!load_uvs(*gltf_file_, primitive, uvs_)) return false;
-	gpu_image_ = Gpu::upload_image(image_, mip_levels_);
-	sampler_ = create_sampler();
+	gpu_image_ = Gpu::upload_image(device_, image_, mip_levels_);
+	sampler_ = create_sampler(device_);
 
 	return true;
 }
@@ -86,9 +87,9 @@ u32 Texture::get_mip_levels(i32 width, i32 height) const
 	return static_cast<u32>(std::floor(std::log2(std::max(width, height)))) + 1;
 }
 
-vk::raii::Sampler Texture::create_sampler() const
+vk::raii::Sampler Texture::create_sampler(const Device& device) const
 {
-	vk::PhysicalDeviceProperties properties = Device::instance().physical().getProperties();
+	vk::PhysicalDeviceProperties properties = device.physical().getProperties();
 
 	vk::SamplerCreateInfo sampler_info {
 		.magFilter = vk::Filter::eLinear, // when close to camera, magnify
@@ -108,7 +109,7 @@ vk::raii::Sampler Texture::create_sampler() const
 		.unnormalizedCoordinates = false,
 	};
 
-	return vk::raii::Sampler(Device::instance().logical(), sampler_info);
+	return vk::raii::Sampler(device.logical(), sampler_info);
 }
 
 void Texture::do_unload()

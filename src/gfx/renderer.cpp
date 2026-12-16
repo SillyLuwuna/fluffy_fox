@@ -6,7 +6,8 @@ using namespace fluffy_fox::gfx;
 
 // TODO device is singleton but instance isn't!? wrong.
 Renderer::Renderer(
-	Window&& window,
+	// Window&& window,
+	Window& window,
 	const std::string& app_name,
 	Instance::Version version,
 	u8 max_frames_in_flight,
@@ -14,7 +15,8 @@ Renderer::Renderer(
 ) :
 	max_frames_in_flight_(max_frames_in_flight),
 	curr_frame_(0),
-	window_(std::move(window)),
+	// window_(std::move(window)),
+	window_(window),
 	instance_(app_name, version, enable_validation_layers),
 	device_(create_device(window_, instance_, *window.surface())),
 	swapchain_(device_, window_),
@@ -38,6 +40,7 @@ Pipeline Renderer::create_pipeline(const Device& device, Swapchain& swapchain) c
 {
 	ResourceHandle<Shader> shader = ResourceManager::instance().load<Shader>(
 		"shaders/slang.spv",
+		device,
 		vk::ShaderStageFlagBits::eAllGraphics
 	);
 
@@ -104,6 +107,11 @@ std::vector<vk::raii::Fence> Renderer::create_in_flight_fences(const Device& dev
 	return fences;
 }
 
+Renderer::~Renderer()
+{
+	device_.logical().waitIdle();
+}
+
 void Renderer::recreate_swapchain()
 {
 	window_.block_while_minimized();
@@ -118,6 +126,30 @@ void Renderer::record_command_buffer(u64 image_index)
 	// TODO cleanup
 	Command& command = commands_[curr_frame_];
 	command.begin();
+
+	// TODO make generalized version
+	// descriptor_allocator = std::make_unique<DescriptorAllocator>(
+	// 		MAX_OBJECTS * max_frames_in_flight,
+	// 		*pipeline
+	// 		);
+	//
+	// for (auto& gameObject : gameObjects)
+	// {
+	// 	gameObject.descriptorSets = descriptor_allocator->allocate(
+	// 			*pipeline->descriptor_set_layout(),
+	// 			max_frames_in_flight
+	// 			);
+	//
+	// 	for (size_t i = 0; i < max_frames_in_flight; i++)
+	// 	{
+	// 		gameObject.uniformBuffers.emplace_back(UniformBuffer<UniformBufferObject>());
+	//
+	// 		DescriptorWriter()
+	// 			.write(0, gameObject.uniformBuffers[i])
+	// 			.write(1, *mesh->textures()[0]) // FIXME only for primitive 0
+	// 			.update(gameObject.descriptorSets[i]);
+	// 	}
+	// }
 
 	command.transition_image_layout(
 		swapchain_.images()[image_index],
@@ -277,7 +309,36 @@ void Renderer::update_uniform_buffers()
 	// }
 }
 
-void Renderer::draw()
+void Renderer::set_window_settings()
+{
+	window_.resize_event().subscribe(&Renderer::on_window_resize, this);
+	window_.focus_event().subscribe(&Renderer::on_window_focus, this);
+}
+
+void Renderer::on_window_resize(i32, i32)
+{
+	framebuffer_resized_ = true;
+}
+
+void Renderer::on_window_focus(bool focus)
+{
+	if (!focus)
+	{
+		window_.block_while_unfocused();
+	}
+}
+
+Instance::Version Renderer::make_version(u32 major, u32 minor, u32 patch)
+{
+	return VK_MAKE_VERSION(major, minor, patch);
+}
+
+void Renderer::draw(const ResourceHandle<Mesh>& mesh, const Transform& transform)
+{
+
+}
+
+void Renderer::draw_frame()
 {
 	// NOTE: when early returning, frame doesn't get incremented.
 	auto fence_result = device_.logical().waitForFences(
@@ -353,29 +414,6 @@ void Renderer::draw()
 	curr_frame_ = (curr_frame_ + 1) % max_frames_in_flight_;
 }
 
-void Renderer::set_window_settings()
-{
-	window_.resize_event().subscribe(&Renderer::on_window_resize, this);
-	window_.focus_event().subscribe(&Renderer::on_window_focus, this);
-}
-
-void Renderer::on_window_resize(i32, i32)
-{
-	framebuffer_resized_ = true;
-}
-
-void Renderer::on_window_focus(bool focus)
-{
-	if (!focus)
-	{
-		window_.block_while_unfocused();
-	}
-}
-
-Instance::Version Renderer::make_version(u32 major, u32 minor, u32 patch)
-{
-	return VK_MAKE_VERSION(major, minor, patch);
-}
 
 // void Renderer::render_frame()
 // {

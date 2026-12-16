@@ -1,6 +1,6 @@
 #pragma once
 
-#include "engine/resources/texture.hpp"
+#include "gfx/resources/texture.hpp"
 #include "gfx/uniform_buffer.hpp"
 #include <deque>
 #define VULKAN_HPP_NO_STRUCT_CONSTRUCTORS

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "gfx/resources/mesh.hpp"
+#include "gfx/transform.hpp"
 #include "gfx/window.hpp"
 #include "gfx/command.hpp"
 #include "gfx/instance.hpp"
@@ -22,7 +24,7 @@ namespace fluffy_fox::gfx
 		u8 max_frames_in_flight_;
 		u8 curr_frame_;
 
-		Window window_;
+		Window& window_;
 		Instance instance_;
 		Device device_;
 		Swapchain swapchain_;
@@ -52,15 +54,20 @@ namespace fluffy_fox::gfx
 
 	public:
 		Renderer(
-			Window&& window,
+			// Window&& window,
+			Window& window,
 			const std::string& app_name,
 			Instance::Version version,
 			u8 max_frames_in_flight,
 			bool enable_validation_layers = false
 		);
+		~Renderer();
 
 		static Instance::Version make_version(u32 major, u32 minor, u32 patch);
 
-		void draw();
+		constexpr const Device& device() const { return device_; }
+
+		void draw(const ResourceHandle<Mesh>& mesh, const Transform& transform);
+		void draw_frame();
 	};
 }

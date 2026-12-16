@@ -1,17 +1,11 @@
-// #include "engine/components/transform_component.hpp"
-// #include "engine/entity.hpp"
-// #include "gfx/renderer.hpp"
 #include <spdlog/sinks/rotating_file_sink.h>
 #include <spdlog/sinks/stdout_color_sinks.h>
 #include <spdlog/spdlog.h>
 
-#include <iostream>
+#include "gfx/renderer.hpp"
 #include "gfx/window.hpp"
-#include "gfx/vulkan_tutorial.hpp"
-
 
 using namespace fluffy_fox;
-using namespace fluffy_fox::gfx;
 
 void setup_logger()
 {
@@ -42,21 +36,53 @@ int main()
 {
 	setup_logger();
 
-	Window window("owo", 840, 630);
+	const std::string MODEL_PATH = "models/source/kiu_1015162433_texture.glb";
+	const u8 max_frames_in_flight = 2;
+#ifdef DEBUG
+	constexpr const bool validation_layers = true;
+#else
+	constexpr const bool validation_layers = false;
+#endif
 
-	try
-	{
-		VulkanTutorial app(std::move(window));
-		app.run();
-	}
-	catch (const std::exception& e)
-	{
-		std::cerr << e.what() << std::endl;
-		return 1;
-	}
+	gfx::Window window("owo", 800, 600);
 
-	// Entity entity("owo");
-	// TransformComponent t;
+	gfx::Renderer renderer(
+		window,
+		"demo",
+		Renderer::make_version(0, 1, 0),
+		max_frames_in_flight,
+		validation_layers
+	);
+
+	ResourceHandle<GltfFile> gltf_file = ResourceManager::instance().load<GltfFile>(MODEL_PATH);
+	ResourceHandle<Mesh> mesh = ResourceManager::instance().load<Mesh>(MODEL_PATH, renderer.device(), std::move(gltf_file), 0); // FIXME only mesh 0
+	if (!mesh) { throw std::runtime_error("failed to load mesh!"); }
+
+	float angle = 0.0f;
+	std::chrono::steady_clock::time_point last = std::chrono::steady_clock::now();
+
+	gfx::Transform transform {
+		.position = {0, 0, 0},
+		.rotation = {0, 0, 0},
+		.scale = {1.0, 1.0, 1.0}
+	};
+
+	while (!window.should_close())
+	{
+		window.poll_events();
+
+		std::chrono::steady_clock::time_point curr = std::chrono::steady_clock::now();
+		float delta_time = std::chrono::duration_cast<std::chrono::microseconds>(curr - last).count() / 1000000.0;
+		angle += glm::radians(90.0f) * delta_time;
+
+		// renderer.set_camera(gfx::Camera::perspective(90, {0, 0, 5}, {0, 0, 0}));
+
+		transform.position[1] = angle;
+		renderer.draw(mesh, transform);
+
+		renderer.draw_frame();
+		last = curr;
+	}
 
 	return 0;
 }

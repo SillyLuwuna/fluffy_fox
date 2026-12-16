@@ -1,7 +1,7 @@
 #pragma once
 
-#include "engine/resources/geometry.hpp"
-#include "engine/resources/texture.hpp"
+#include "gfx/resources/geometry.hpp"
+#include "gfx/resources/texture.hpp"
 #include "gfx/vertex.hpp"
 #define VULKAN_HPP_NO_STRUCT_CONSTRUCTORS
 #include <vulkan/vulkan_raii.hpp>
@@ -31,7 +31,7 @@ namespace fluffy_fox
 	class Mesh : public Resource
 	{
 	private:
-		ResourceManager& resource_manager_;
+		const Device& device_;
 		ResourceHandle<GltfFile> gltf_file_;
 		u32 mesh_idx_;
 		std::vector<Geometry> geometry_;
@@ -47,7 +47,7 @@ namespace fluffy_fox
 	public:
 		explicit Mesh(
 			const std::string& id,
-			ResourceManager& resource_manager,
+			const Device& device,
 			ResourceHandle<GltfFile> gltf_file,
 			u32 mesh_idx
 		);

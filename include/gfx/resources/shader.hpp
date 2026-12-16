@@ -15,6 +15,7 @@ namespace fluffy_fox
 	class Shader : public Resource
 	{
 	private:
+		const Device& device_;
 		vk::raii::ShaderModule shader_module_;
 		vk::ShaderStageFlagBits stage_;
 
@@ -41,7 +42,7 @@ namespace fluffy_fox
 		void do_unload() override;
 
 	public:
-		explicit Shader(const std::string& id, vk::ShaderStageFlagBits shader_stage);
+		explicit Shader(const std::string& id, const Device& device, vk::ShaderStageFlagBits shader_stage);
 		~Shader() override;
 
 		const vk::raii::ShaderModule& get_shader_module() const;

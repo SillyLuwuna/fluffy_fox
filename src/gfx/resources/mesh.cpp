@@ -1,4 +1,4 @@
-#include "engine/resources/mesh.hpp"
+#include "gfx/resources/mesh.hpp"
 #include "gfx/gpu.hpp"
 
 #include <iostream>
@@ -7,12 +7,12 @@ using namespace fluffy_fox;
 
 Mesh::Mesh(
 	const std::string& id,
-	ResourceManager& resource_manager,
+	const Device& device,
 	ResourceHandle<GltfFile> gltf_file,
 	u32 mesh_idx
 ) :
 	Resource(id),
-	resource_manager_(resource_manager),
+	device_(device),
 	gltf_file_(std::move(gltf_file)),
 	mesh_idx_(mesh_idx)
 { }
@@ -36,14 +36,15 @@ bool Mesh::do_load()
 	{
 		const tg3_primitive& mesh_primitive = mesh.primitives[primitive_idx];
 
-		Geometry geometry(*gltf_file_, mesh_primitive);
+		Geometry geometry(device_, *gltf_file_, mesh_primitive);
 		if (!geometry.is_valid()) return false;
 
 
 		const std::string idx = get_id() + "#texture/" + std::to_string(primitive_idx);
 		const std::string base_dir = "models";
-		ResourceHandle<Texture> texture = resource_manager_.load<Texture>(
+		ResourceHandle<Texture> texture = ResourceManager::instance().load<Texture>(
 			idx,
+			device_,
 			base_dir,
 			gltf_file_,
 			mesh_idx_,
@@ -55,7 +56,7 @@ bool Mesh::do_load()
 
 		std::vector<Vertex> vertex_data = get_vertex_data(geometry, *texture);
 
-		GpuBuffer vertex_buffer = Gpu::upload(vertex_data, vk::BufferUsageFlagBits::eVertexBuffer);
+		GpuBuffer vertex_buffer = Gpu::upload(device_, vertex_data, vk::BufferUsageFlagBits::eVertexBuffer);
 
 		geometry_.emplace_back(std::move(geometry));
 		textures_.emplace_back(std::move(texture));

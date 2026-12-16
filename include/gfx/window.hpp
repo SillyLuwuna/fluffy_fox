@@ -57,6 +57,9 @@ namespace fluffy_fox::gfx
 		inline vk::raii::SurfaceKHR take_surface() { return std::move(surface_); } // FIXME remove this
 		void destroy_surface(); // FIXME
 
+		bool should_close() const;
+		void poll_events() const;
+
 		// width and height
 		std::pair<i32, i32> framebuffer_size() const;
 	};

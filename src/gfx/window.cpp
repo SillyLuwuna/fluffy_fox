@@ -160,6 +160,16 @@ void Window::destroy_surface()
 	surface_ = nullptr;
 }
 
+bool Window::should_close() const
+{
+	return glfwWindowShouldClose(window_);
+}
+
+void Window::poll_events() const
+{
+	glfwPollEvents();
+}
+
 std::pair<i32, i32> Window::framebuffer_size() const
 {
 	i32 width, height;

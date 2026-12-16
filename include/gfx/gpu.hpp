@@ -20,6 +20,9 @@ namespace fluffy_fox::gfx
 		// TODO
 		// - make upload function be asynchronous
 		// - use VMA instead of directly allocating
+
+		// TODO
+		// shouldn't this function just be Device? since the Device represents the GPU?
 	private:
 
 	public:

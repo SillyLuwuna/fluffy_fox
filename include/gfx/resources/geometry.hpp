@@ -1,7 +1,8 @@
 #pragma once
 
 #include "engine/resource_handle.hpp"
-#include "engine/resources/gltf_file.hpp"
+#include "gfx/resources/gltf_file.hpp"
+#include "gfx/device.hpp"
 #define VULKAN_HPP_NO_STRUCT_CONSTRUCTORS
 #include <vulkan/vulkan_raii.hpp>
 #include <tiny_gltf_v3.h>
@@ -34,7 +35,7 @@ namespace fluffy_fox
 
 		bool is_valid_;
 
-		bool load(GltfFile& gltf_file, const tg3_primitive& primitive);
+		bool load(const Device& device, GltfFile& gltf_file, const tg3_primitive& primitive);
 
 		static bool load_primitive(
 			GltfFile& gltf_file,
@@ -58,7 +59,7 @@ namespace fluffy_fox
 		);
 
 	public:
-		Geometry(GltfFile& gltf_file, const tg3_primitive& primitive);
+		Geometry(const Device& device, GltfFile& gltf_file, const tg3_primitive& primitive);
 		Geometry(Geometry&& other);
 		~Geometry();
 

@@ -2,7 +2,7 @@
 
 #include <glm/glm.hpp>
 #include "engine/resource_handle.hpp"
-#include "engine/resources/gltf_file.hpp"
+#include "gfx/resources/gltf_file.hpp"
 #include "gfx/gpu.hpp"
 #include "gfx/image.hpp"
 #include <memory>
@@ -24,6 +24,7 @@ namespace fluffy_fox
 	class Texture : public Resource
 	{
 	private:
+		const Device& device_;
 		std::string base_dir_;
 		ResourceHandle<GltfFile> gltf_file_;
 		u32 mesh_idx_;
@@ -40,7 +41,7 @@ namespace fluffy_fox
 		const tg3_image* get_texture_image(const tg3_model& model, const tg3_primitive& primitive);
 		bool decode_image(const tg3_model& model, const tg3_image& image, Image& out_image);
 		u32 get_mip_levels(i32 width, i32 height) const;
-		vk::raii::Sampler create_sampler() const;
+		vk::raii::Sampler create_sampler(const Device& device) const;
 
 		bool load_uvs(
 			GltfFile& gltf_file,
@@ -58,7 +59,7 @@ namespace fluffy_fox
 		void do_unload() override;
 
 	public:
-		explicit Texture(const std::string& id, const std::string& base_dir, ResourceHandle<GltfFile> gltf_file, u32 mesh_idx, u32 primitive_idx);
+		explicit Texture(const std::string& id, const Device& device, const std::string& base_dir, ResourceHandle<GltfFile> gltf_file, u32 mesh_idx, u32 primitive_idx);
 		~Texture() override;
 
 		// inline const GpuImage& image() const { return gpu_image_; }
