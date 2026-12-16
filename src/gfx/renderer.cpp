@@ -135,6 +135,7 @@ Renderer::~Renderer()
 
 void Renderer::recreate_swapchain()
 {
+	log::info("recreating swapchain");
 	window_.block_while_minimized();
 	// PERF slow, instead of waiting, just pass the old swapchain as oldSwapchain in the new swapchain
 	// and destroy the old swapchain as soon as we're finished using it
@@ -296,37 +297,6 @@ void Renderer::record_command_buffer(u64 image_index)
 	command.end();
 }
 
-void Renderer::update_uniform_buffers()
-{
-	// FIXME change variable names and make it into a working function
-	// TODO
-
-	// PERF using a UBO this way is not the most efficient way to pass frequently changing values to the shader.
-	// a more efficient way to pass a small buffer of data to shaders is "push constants".
-	// static auto startTime = std::chrono::high_resolution_clock::now();
-	// auto currentTime = std::chrono::high_resolution_clock::now();
-	// float time = std::chrono::duration<float, std::chrono::seconds::period>(currentTime - startTime).count();
-	//
-	// glm::mat4 view = glm::lookAt(glm::vec3(2.0f, 2.0f, 2.0f), glm::vec3(0.0f, 0.0f, 0.0f), glm::vec3(0.0f, 0.0f, 1.0f));
-	// glm::mat4 proj = glm::perspective(glm::radians(45.0f), static_cast<float>(swapchain->extent().width) / static_cast<float>(swapchain->extent().height), 0.1f, 10.0f);
-	//
-	// for (auto& gameObject : gameObjects)
-	// {
-	// 	// gameObject.rotation.y += 0.001f;
-	//
-	// 	glm::mat4 initialRotation = glm::rotate(glm::mat4(1.0f), time * glm::radians(90.0f), glm::vec3(0.0f, 0.0f, 1.0f));
-	// 	glm::mat4 model = gameObject.getModelMatrix() * initialRotation;
-	//
-	// 	UniformBufferObject ubo {
-	// 		.model = model,
-	// 		.view = view,
-	// 		.proj = proj
-	// 	};
-	//
-	// 	gameObject.uniformBuffers[frameIndex].set(ubo);
-	// }
-}
-
 void Renderer::set_window_settings()
 {
 	window_.resize_event().subscribe(&Renderer::on_window_resize, this);
@@ -425,8 +395,6 @@ void Renderer::draw_frame()
 		log::error("Renderer: could not acquire next swapchain image.");
 		return;
 	}
-
-	update_uniform_buffers(); // TODO make function that can dynamically update uniform buffers
 
 	device_.logical().resetFences(*in_flight_fences_[curr_frame_]);
 

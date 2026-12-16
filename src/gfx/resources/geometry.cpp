@@ -1,6 +1,7 @@
 #include "gfx/resources/geometry.hpp"
 
 #include "gfx/gpu.hpp"
+#include "core/log.hpp"
 
 #include <iostream>
 
@@ -76,9 +77,9 @@ bool Geometry::load_primitive(
 
 	if (!add_vertices(gltf_file, primitive, positions, vertices, indices)) return false;
 
-	std::cout << "loaded primitive\n";
-	std::cout << "\tvertices: " << std::to_string(vertices.size()) << "\n";
-	std::cout << "\tindices:  " << std::to_string(indices.size()) << "\n";
+	log::info("loaded primitive");
+	log::info("\tvertices: " + std::to_string(vertices.size()));
+	log::info("\tindices: " + std::to_string(indices.size()));
 
 	return true;
 }

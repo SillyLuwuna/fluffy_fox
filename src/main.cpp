@@ -5,6 +5,7 @@
 #include <glm/glm.hpp>
 #include "gfx/renderer.hpp"
 #include "gfx/window.hpp"
+#include "core/log.hpp"
 
 using namespace fluffy_fox;
 
@@ -37,7 +38,6 @@ int main()
 {
 	setup_logger();
 
-	const std::string MODEL_PATH = "models/source/kiu_1015162433_texture.glb";
 	const u8 max_frames_in_flight = 2;
 #ifdef DEBUG
 	constexpr const bool validation_layers = true;
@@ -55,22 +55,33 @@ int main()
 		validation_layers
 	);
 
-	ResourceHandle<GltfFile> gltf_file = ResourceManager::instance().load<GltfFile>(MODEL_PATH);
-	ResourceHandle<Mesh> mesh = ResourceManager::instance().load<Mesh>(MODEL_PATH, renderer.device(), std::move(gltf_file), 0); // FIXME only mesh 0
-	if (!mesh) { throw std::runtime_error("failed to load mesh!"); }
+	ResourceHandle<GltfFile> wolf_gltf_file = ResourceManager::instance().load<GltfFile>("models/source/kiu_1015162433_texture.glb");
+	// TODO make a resource handle of the gltf file inside the mesh, it's life cycle is managed automatically
+	ResourceHandle<Mesh> wolf_mesh = ResourceManager::instance().load<Mesh>("wolf_mesh_0", renderer.device(), std::move(wolf_gltf_file), 0); // FIXME only mesh 0
+	if (!wolf_mesh) log::fatal("Could not load wolf mesh\n");
+
+	ResourceHandle<GltfFile> shiba_gltf_file = ResourceManager::instance().load<GltfFile>("models/shiba.glb");
+	ResourceHandle<Mesh> shiba_mesh_0 = ResourceManager::instance().load<Mesh>("shiba_mesh_0", renderer.device(), std::move(shiba_gltf_file), 0);
+	shiba_gltf_file = ResourceManager::instance().load<GltfFile>("models/shiba.glb"); // FIXME should not move the gltf file into the mesh
+	ResourceHandle<Mesh> shiba_mesh_1 = ResourceManager::instance().load<Mesh>("shiba_mesh_1", renderer.device(), std::move(shiba_gltf_file), 1);
+	shiba_gltf_file = ResourceManager::instance().load<GltfFile>("models/shiba.glb"); // FIXME should not move the gltf file into the mesh
+	ResourceHandle<Mesh> shiba_mesh_2 = ResourceManager::instance().load<Mesh>("shiba_mesh_2", renderer.device(), std::move(shiba_gltf_file), 2);
+	if (!shiba_mesh_0) log::fatal("Could not load shiba mesh 0\n");
+	if (!shiba_mesh_1) log::fatal("Could not load shiba mesh 1\n");
+	if (!shiba_mesh_2) log::fatal("Could not load shiba mesh 1\n");
 
 	float angle = 0.0f;
 	std::chrono::steady_clock::time_point last = std::chrono::steady_clock::now();
 
-	gfx::Transform transform_0 {
-		.position = {0, 0, 0},
+	gfx::Transform wolf_transform {
+		.position = {1, 0, 0},
 		.rotation = {0, 0, 0},
 		.scale = {1.0, 1.0, 1.0}
 	};
 
-	gfx::Transform transform_1 {
-		.position = {1, 1, 0},
-		.rotation = {0, 0, 0},
+	gfx::Transform shiba_transform {
+		.position = {-1, 0, 0},
+		.rotation = {glm::radians(-90.0f), 0, 0},
 		.scale = {1.0, 1.0, 1.0}
 	};
 
@@ -86,15 +97,18 @@ int main()
 		std::chrono::steady_clock::time_point curr = std::chrono::steady_clock::now();
 		float delta_time = std::chrono::duration_cast<std::chrono::microseconds>(curr - last).count() / 1000000.0;
 		angle += glm::radians(90.0f) * delta_time;
-		transform_0.rotation[2] = angle;
-		transform_1.rotation[2] = angle + 1;
 
-		// renderer.set_camera(gfx::Camera::perspective(90, {0, 0, 5}, {0, 0, 0}));
+		wolf_transform.rotation[2] = angle;
+		shiba_transform.rotation[2] = -angle;
+
+		// renderer.set_camera(gfx::Camera::perspective(90, {0, 0, 5}, {0, 0, 0})); // TODO this call
 
 		renderer.set_camera(view, proj);
 
-		renderer.draw(mesh, transform_0);
-		renderer.draw(mesh, transform_1);
+		renderer.draw(wolf_mesh, wolf_transform);
+		renderer.draw(shiba_mesh_0, shiba_transform);
+		renderer.draw(shiba_mesh_1, shiba_transform);
+		renderer.draw(shiba_mesh_2, shiba_transform);
 
 		renderer.draw_frame();
 
