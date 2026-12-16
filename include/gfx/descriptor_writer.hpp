@@ -49,7 +49,7 @@ namespace fluffy_fox::gfx
 			return *this;
 		}
 
-		void update(const Device& device, vk::raii::DescriptorSet& set)
+		void update(const Device& device, vk::DescriptorSet set)
 		{
 			for (vk::WriteDescriptorSet& write : writes_)
 			{

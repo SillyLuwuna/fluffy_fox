@@ -1,7 +1,10 @@
 #pragma once
 
+#include "gfx/camera.hpp"
+#include "gfx/descriptor_allocator.hpp"
 #include "gfx/resources/mesh.hpp"
 #include "gfx/transform.hpp"
+#include "gfx/uniform_buffer.hpp"
 #include "gfx/window.hpp"
 #include "gfx/command.hpp"
 #include "gfx/instance.hpp"
@@ -18,6 +21,19 @@ using namespace fluff::types;
 
 namespace fluffy_fox::gfx
 {
+	struct DrawCmd
+	{
+		ResourceHandle<Mesh> mesh;
+		glm::mat4 model;
+	};
+
+	struct FrameData
+	{
+		UniformBuffer<Camera> camera;
+		vk::DescriptorSet global_set;
+		std::vector<DrawCmd> draws;
+	};
+
 	class Renderer
 	{
 	private:
@@ -30,17 +46,26 @@ namespace fluffy_fox::gfx
 		Swapchain swapchain_;
 		Pipeline pipeline_;
 
+		DescriptorAllocator global_allocator_;
+		DescriptorAllocator material_allocator_;
+
+		std::vector<FrameData> frames_;
+
 		std::vector<Command> commands_;
 		std::vector<vk::raii::Semaphore> present_complete_semaphores_;
 		std::vector<vk::raii::Semaphore> render_finished_semaphores_;
 		std::vector<vk::raii::Fence> in_flight_fences_;
 
+		Camera camera_; // what the user last set -> TODO should be in it's own struct
+		std::vector<DrawCmd> pending_draws_;
+
 		bool framebuffer_resized_;
 
 		Device create_device(Window& window, Instance& instance, vk::SurfaceKHR surface) const;
 		Pipeline create_pipeline(const Device& device, Swapchain& swapchain) const;
+		std::vector<FrameData> create_frames(u8 count);
 		std::vector<Command> create_commands(const Device& device, u8 max_frames_in_flight) const;
-		std::vector<vk::raii::Semaphore> create_present_complete_semaphores(const Device& device, u64 swapchain_image_count);
+		std::vector<vk::raii::Semaphore> create_present_complete_semaphores(const Device& device, u8 max_frames_in_flight);
 		std::vector<vk::raii::Semaphore> create_render_finished_semaphores(const Device& device, u8 max_frames_in_flight);
 		std::vector<vk::raii::Fence> create_in_flight_fences(const Device& device, u8 max_frames_in_flight);
 
@@ -51,6 +76,8 @@ namespace fluffy_fox::gfx
 
 		void on_window_resize(i32, i32);
 		void on_window_focus(bool focus);
+
+		void prepare_materials(Mesh& mesh);
 
 	public:
 		Renderer(
@@ -67,6 +94,7 @@ namespace fluffy_fox::gfx
 
 		constexpr const Device& device() const { return device_; }
 
+		void set_camera(const glm::mat4& view, const glm::mat4& proj); // TODO make function signature like set_camera(fov, pos, looking_at)
 		void draw(const ResourceHandle<Mesh>& mesh, const Transform& transform);
 		void draw_frame();
 	};

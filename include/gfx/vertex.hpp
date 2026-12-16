@@ -1,11 +1,7 @@
 #pragma once
 
-#include "engine/resource_manager.hpp"
-#include "gfx/resources/shader.hpp"
-#include "gfx/device.hpp"
 #define VULKAN_HPP_NO_STRUCT_CONSTRUCTORS
 #include <vulkan/vulkan_raii.hpp>
-#define GLM_FORCE_DEPTH_ZERO_TO_ONE
 #define GLM_FORCE_DEFAULT_ALIGNED_GENTYPES
 #define GLM_ENABLE_EXPERIMENTAL
 #include <glm/glm.hpp>

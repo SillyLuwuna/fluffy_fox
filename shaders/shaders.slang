@@ -4,12 +4,18 @@ struct VSInput {
 	float2 inTexCoord;
 };
 
-struct UniformBuffer {
-	float4x4 model;
+struct Camera {
 	float4x4 view;
 	float4x4 proj;
 };
-ConstantBuffer<UniformBuffer> ubo;
+[[vk::binding(0, 0)]] ConstantBuffer<Camera> camera; // set 0, binding 0
+
+[[vk::binding(0, 1)]] Sampler2D baseColor; // set 1, binding 0
+
+struct PushConstant {
+	float4x4 model;
+};
+[[vk::push_constant]] ConstantBuffer<PushConstant> pushConstant;
 
 struct VSOutput {
 	float4 pos : SV_Position;
@@ -20,15 +26,13 @@ struct VSOutput {
 [shader("vertex")]
 VSOutput vertMain(VSInput input) {
 	VSOutput output;
-	output.pos = mul(ubo.proj, mul(ubo.view, mul(ubo.model, float4(input.inPosition, 1.0))));
+	output.pos = mul(camera.proj, mul(camera.view, mul(pushConstant.model, float4(input.inPosition, 1.0))));
 	output.color = input.inColor;
 	output.fragTexCoord = input.inTexCoord;
 	return output;
 }
 
-Sampler2D texture;
-
 [shader("fragment")]
 float4 fragMain(VSOutput vertIn) : SV_TARGET {
-	return texture.Sample(vertIn.fragTexCoord);
+	return baseColor.Sample(vertIn.fragTexCoord);
 }

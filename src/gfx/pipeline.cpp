@@ -11,34 +11,29 @@ Pipeline::Pipeline(
 	ResourceHandle<Shader>& shader,
 	const Swapchain& swapchain
 ) :
-	descriptor_set_layout_bindings_(get_descriptor_set_layout_bindings()),
-	descriptor_set_layout_(create_descriptor_set_layout(device)),
+	global_set_layout_(create_descriptor_set_layout(device, global_bindings())),
+	material_set_layout_(create_descriptor_set_layout(device, material_bindings())),
 	pipeline_layout_(create_pipeline_layout(device)),
 	pipeline_(create_graphics_pipeline(device, shader, swapchain))
 { }
 
-vk::raii::DescriptorSetLayout Pipeline::create_descriptor_set_layout(const Device& device) const
-{
-	vk::DescriptorSetLayoutCreateInfo layout_info {
-		.bindingCount = static_cast<u32>(descriptor_set_layout_bindings_.size()),
-		.pBindings = descriptor_set_layout_bindings_.data()
-	};
-
-	return vk::raii::DescriptorSetLayout(device.logical(), layout_info);
-}
-
-std::vector<vk::DescriptorSetLayoutBinding> Pipeline::get_descriptor_set_layout_bindings() const
+std::vector<vk::DescriptorSetLayoutBinding> Pipeline::global_bindings()
 {
 	return {
 		{
-			// TODO make it so that these bindings are all tracked automatically here and in descriptor sets
 			.binding = 0,
 			.descriptorType = vk::DescriptorType::eUniformBuffer,
 			.descriptorCount = 1,
 			.stageFlags = vk::ShaderStageFlagBits::eVertex
-		},
+		}
+	};
+}
+
+std::vector<vk::DescriptorSetLayoutBinding> Pipeline::material_bindings()
+{
+	return {
 		{
-			.binding = 1,
+			.binding = 0,
 			.descriptorType = vk::DescriptorType::eCombinedImageSampler,
 			.descriptorCount = 1,
 			.stageFlags = vk::ShaderStageFlagBits::eFragment
@@ -46,12 +41,38 @@ std::vector<vk::DescriptorSetLayoutBinding> Pipeline::get_descriptor_set_layout_
 	};
 }
 
+vk::raii::DescriptorSetLayout Pipeline::create_descriptor_set_layout(
+	const Device& device,
+	const std::vector<vk::DescriptorSetLayoutBinding>& bindings
+)
+{
+	vk::DescriptorSetLayoutCreateInfo layout_info {
+		.bindingCount = static_cast<u32>(bindings.size()),
+		.pBindings = bindings.data()
+	};
+
+	return vk::raii::DescriptorSetLayout(device.logical(), layout_info);
+}
+
 vk::raii::PipelineLayout Pipeline::create_pipeline_layout(const Device& device) const
 {
+	// array index is the set number (set_layouts[0] = set 0, set_layouts[1] = set 1)
+	std::array<vk::DescriptorSetLayout, 2> set_layouts {
+		*global_set_layout_,
+		*material_set_layout_
+	};
+
+	vk::PushConstantRange push_constant_range {
+		.stageFlags = vk::ShaderStageFlagBits::eVertex,
+		.offset = 0,
+		.size = sizeof(glm::mat4)
+	};
+
 	vk::PipelineLayoutCreateInfo pipeline_layout_info {
-		.setLayoutCount = 1,
-		.pSetLayouts = &*descriptor_set_layout_,
-		.pushConstantRangeCount = 0
+		.setLayoutCount = static_cast<u32>(set_layouts.size()),
+		.pSetLayouts = set_layouts.data(),
+		.pushConstantRangeCount = 1,
+		.pPushConstantRanges = &push_constant_range
 	};
 
 	return vk::raii::PipelineLayout(device.logical(), pipeline_layout_info);

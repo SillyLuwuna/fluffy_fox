@@ -53,6 +53,10 @@ if (VALIDATION_LAYERS)
 	)
 endif()
 
+target_compile_definitions(${LIB} PRIVATE
+	GLM_FORCE_DEPTH_ZERO_TO_ONE=1
+)
+
 # libraries
 add_subdirectory(${THIRD_PARTY_DIR}/glfw)
 add_subdirectory(${THIRD_PARTY_DIR}/spdlog)

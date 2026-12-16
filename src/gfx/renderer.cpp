@@ -1,4 +1,5 @@
 #include "gfx/renderer.hpp"
+#include "gfx/descriptor_writer.hpp"
 #include "gfx/device.hpp"
 #include "core/log.hpp"
 
@@ -15,14 +16,16 @@ Renderer::Renderer(
 ) :
 	max_frames_in_flight_(max_frames_in_flight),
 	curr_frame_(0),
-	// window_(std::move(window)),
 	window_(window),
 	instance_(app_name, version, enable_validation_layers),
 	device_(create_device(window_, instance_, *window.surface())),
 	swapchain_(device_, window_),
 	pipeline_(create_pipeline(device_, swapchain_)),
+	global_allocator_(device_, pipeline_.global_set_layout(), pipeline_.global_bindings(), max_frames_in_flight),
+	material_allocator_(device_, pipeline_.material_set_layout(), pipeline_.material_bindings()),
+	frames_(create_frames(max_frames_in_flight)),
 	commands_(create_commands(device_, max_frames_in_flight)),
-	present_complete_semaphores_(create_present_complete_semaphores(device_, swapchain_.images().size())),
+	present_complete_semaphores_(create_present_complete_semaphores(device_, max_frames_in_flight)),
 	render_finished_semaphores_(create_render_finished_semaphores(device_, max_frames_in_flight)),
 	in_flight_fences_(create_in_flight_fences(device_, max_frames_in_flight)),
 	framebuffer_resized_(false)
@@ -49,6 +52,23 @@ Pipeline Renderer::create_pipeline(const Device& device, Swapchain& swapchain) c
 	return Pipeline(device, shader, swapchain);
 }
 
+std::vector<FrameData> Renderer::create_frames(u8 count)
+{
+	std::vector<FrameData> frames;
+	frames.reserve(count);
+
+	for (u8 i = 0; i < count; i++)
+	{
+		FrameData frame {
+			.camera = UniformBuffer<Camera>(device_),
+			.global_set = global_allocator_.allocate(),
+			.draws = {}
+		};
+	}
+
+	return frames;
+}
+
 std::vector<Command> Renderer::create_commands(const Device& device, u8 max_frames_in_flight) const
 {
 	std::vector<Command> commands;
@@ -64,12 +84,12 @@ std::vector<Command> Renderer::create_commands(const Device& device, u8 max_fram
 	return commands;
 }
 
-std::vector<vk::raii::Semaphore> Renderer::create_present_complete_semaphores(const Device& device, u64 swapchain_image_count)
+std::vector<vk::raii::Semaphore> Renderer::create_present_complete_semaphores(const Device& device, u8 max_frames_in_flight)
 {
 	std::vector<vk::raii::Semaphore> semaphores;
-	semaphores.reserve(swapchain_image_count);
+	semaphores.reserve(max_frames_in_flight);
 
-	for (u64 i = 0; i < swapchain_image_count; i++)
+	for (u64 i = 0; i < max_frames_in_flight; i++)
 	{
 		semaphores.emplace_back(device.logical(), vk::SemaphoreCreateInfo());
 	}
@@ -125,31 +145,8 @@ void Renderer::record_command_buffer(u64 image_index)
 {
 	// TODO cleanup
 	Command& command = commands_[curr_frame_];
+	vk::raii::CommandBuffer& cmd_bfr = command.command_buffer();
 	command.begin();
-
-	// TODO make generalized version
-	// descriptor_allocator = std::make_unique<DescriptorAllocator>(
-	// 		MAX_OBJECTS * max_frames_in_flight,
-	// 		*pipeline
-	// 		);
-	//
-	// for (auto& gameObject : gameObjects)
-	// {
-	// 	gameObject.descriptorSets = descriptor_allocator->allocate(
-	// 			*pipeline->descriptor_set_layout(),
-	// 			max_frames_in_flight
-	// 			);
-	//
-	// 	for (size_t i = 0; i < max_frames_in_flight; i++)
-	// 	{
-	// 		gameObject.uniformBuffers.emplace_back(UniformBuffer<UniformBufferObject>());
-	//
-	// 		DescriptorWriter()
-	// 			.write(0, gameObject.uniformBuffers[i])
-	// 			.write(1, *mesh->textures()[0]) // FIXME only for primitive 0
-	// 			.update(gameObject.descriptorSets[i]);
-	// 	}
-	// }
 
 	command.transition_image_layout(
 		swapchain_.images()[image_index],
@@ -220,12 +217,8 @@ void Renderer::record_command_buffer(u64 image_index)
 		.pDepthAttachment = &depth_attachment_info
 	};
 
-	command.command_buffer().beginRendering(gfx_info);
-	command.command_buffer().bindPipeline(vk::PipelineBindPoint::eGraphics, *pipeline_.pipeline());
-
-	// TODO change mesh_ so that it can hold several meshes to be drawn
-	// command.command_buffer().bindVertexBuffers(0, *mesh_->vertex_buffers()[0].buffer, {0}); // FIXME only for primitive 0, literally accepts an array
-	// command.command_buffer().bindIndexBuffer(mesh_->geometry()[0].index_buffer(), 0, vk::IndexTypeValue<u32>::value); // FIXME only for primitive 0
+	cmd_bfr.beginRendering(gfx_info);
+	cmd_bfr.bindPipeline(vk::PipelineBindPoint::eGraphics, *pipeline_.pipeline());
 
 	vk::Viewport viewport {
 		.x = 0.0f,
@@ -243,22 +236,45 @@ void Renderer::record_command_buffer(u64 image_index)
 		.extent = swapchain_.extent()
 	};
 
-	command.command_buffer().setViewport(0, viewport);
-	command.command_buffer().setScissor(0, scissor);
+	cmd_bfr.setViewport(0, viewport);
+	cmd_bfr.setScissor(0, scissor);
 
-	// TODO change from game object to more general approach
-	// for (const auto& game_object : game_objects_)
-	// {
-	// 	command.command_buffer().bindDescriptorSets(
-	// 		vk::PipelineBindPoint::eGraphics,
-	// 		pipeline_.layout(),
-	// 		0,
-	// 		*game_object.descriptorSets[curr_frame_],
-	// 		nullptr
-	// 	);
-	//
-	// 	command.command_buffer().drawIndexed(mesh_->geometry()[0].index_count(), 1, 0, 0, 0); // FIXME only for primitive 0
-	// }
+	const FrameData& frame = frames_[curr_frame_];
+
+	cmd_bfr.bindDescriptorSets(
+		vk::PipelineBindPoint::eGraphics,
+		pipeline_.layout(),
+		0, // set 0
+		frame.global_set,
+		nullptr
+	);
+
+	for (const DrawCmd& draw : frame.draws)
+	{
+		const Mesh& mesh = *draw.mesh;
+
+		cmd_bfr.pushConstants<glm::mat4>(
+			pipeline_.layout(),
+			vk::ShaderStageFlagBits::eVertex,
+			0,
+			draw.model
+		);
+
+		for (u64 i = 0; i < mesh.geometry().size(); i++)
+		{
+			cmd_bfr.bindDescriptorSets(
+				vk::PipelineBindPoint::eGraphics,
+				pipeline_.layout(),
+				1, // set 1
+				mesh.material_sets()[i],
+				nullptr
+			);
+
+			cmd_bfr.bindVertexBuffers(0, *mesh.vertex_buffers()[i].buffer, {0});
+			cmd_bfr.bindIndexBuffer(mesh.geometry()[i].index_buffer(), 0, vk::IndexTypeValue<u32>::value);
+			cmd_bfr.drawIndexed(mesh.geometry()[i].index_count(), 1, 0, 0, 0);
+		}
+	}
 
 	command.command_buffer().endRendering();
 
@@ -333,9 +349,42 @@ Instance::Version Renderer::make_version(u32 major, u32 minor, u32 patch)
 	return VK_MAKE_VERSION(major, minor, patch);
 }
 
+void Renderer::set_camera(const glm::mat4& view, const glm::mat4& proj)
+{
+	camera_ = { view, proj };
+}
+
+void Renderer::prepare_materials(Mesh& mesh)
+{
+	if (!mesh.material_sets().empty()) return;
+
+	std::vector<vk::DescriptorSet> sets;
+	sets.reserve(mesh.textures().size());
+
+	for (const ResourceHandle<Texture>& texture : mesh.textures())
+	{
+		vk::DescriptorSet set = material_allocator_.allocate();
+
+		DescriptorWriter()
+			.write(0, *texture)
+			.update(device_, set);
+
+		sets.push_back(set);
+	}
+
+	mesh.set_material_sets(std::move(sets));
+}
+
 void Renderer::draw(const ResourceHandle<Mesh>& mesh, const Transform& transform)
 {
+	prepare_materials(*mesh);
 
+	DrawCmd draw_cmd {
+		.mesh = mesh,
+		.model = transform.matrix()
+	};
+
+	pending_draws_.emplace_back(draw_cmd);
 }
 
 void Renderer::draw_frame()
@@ -351,6 +400,12 @@ void Renderer::draw_frame()
 		log::warn("Renderer: error while waiting for fence.");
 		return;
 	}
+
+	FrameData& frame = frames_[curr_frame_];
+
+	frame.draws = std::move(pending_draws_);
+	pending_draws_.clear();
+	frame.camera.set(camera_);
 
 	auto [result, image_index] = swapchain_.swapchain().acquireNextImage(
 		std::numeric_limits<u64>::max(),

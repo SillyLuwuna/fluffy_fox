@@ -2,6 +2,7 @@
 #include <spdlog/sinks/stdout_color_sinks.h>
 #include <spdlog/spdlog.h>
 
+#include <glm/glm.hpp>
 #include "gfx/renderer.hpp"
 #include "gfx/window.hpp"
 
@@ -67,6 +68,10 @@ int main()
 		.scale = {1.0, 1.0, 1.0}
 	};
 
+	glm::mat4 view = glm::lookAt(glm::vec3(2.0f, 2.0f, 2.0f), glm::vec3(0.0f, 0.0f, 0.0f), glm::vec3(0.0f, 0.0f, 1.0f));
+	// glm::mat4 proj = glm::perspective(glm::radians(45.0f), static_cast<float>(swapchain->extent().width) / static_cast<float>(swapchain->extent().height), 0.1f, 10.0f);
+	glm::mat4 proj = glm::perspective(glm::radians(45.0f), (float)(2560.0 / 1440.0), 0.1f, 10.0f);
+
 	while (!window.should_close())
 	{
 		window.poll_events();
@@ -76,6 +81,7 @@ int main()
 		angle += glm::radians(90.0f) * delta_time;
 
 		// renderer.set_camera(gfx::Camera::perspective(90, {0, 0, 5}, {0, 0, 0}));
+		renderer.set_camera(view, proj);
 
 		transform.position[1] = angle;
 		renderer.draw(mesh, transform);

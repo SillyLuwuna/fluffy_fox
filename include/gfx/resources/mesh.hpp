@@ -37,6 +37,8 @@ namespace fluffy_fox
 		std::vector<Geometry> geometry_;
 		std::vector<ResourceHandle<Texture>> textures_;
 		std::vector<GpuBuffer> vertex_buffers_;
+
+		std::vector<vk::DescriptorSet> material_sets_; // handles to gpu memory with references the primitive's texture
 	
 		std::vector<Vertex> get_vertex_data(const Geometry& geometry, const Texture& texture);
 
@@ -53,6 +55,9 @@ namespace fluffy_fox
 		);
 
 		~Mesh() override;
+
+		inline const std::vector<vk::DescriptorSet>& material_sets() const { return material_sets_; }
+		inline void set_material_sets(std::vector<vk::DescriptorSet> sets) { material_sets_ = std::move(sets); }
 
 		inline const std::vector<Geometry>& geometry() const { return geometry_; }
 		inline const std::vector<ResourceHandle<Texture>>& textures() const { return textures_; }
