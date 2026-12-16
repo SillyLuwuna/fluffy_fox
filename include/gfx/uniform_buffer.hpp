@@ -52,6 +52,8 @@ namespace fluffy_fox::gfx
 			buffer_ = std::move(other.buffer_);
 			mapped_memory_ = other.mapped_memory_;
 			other.mapped_memory_ = nullptr;
+
+			return *this;
 		}
 
 		inline void set(const T& obj)

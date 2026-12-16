@@ -18,25 +18,20 @@ Renderer::Renderer(
 	curr_frame_(0),
 	window_(window),
 	instance_(app_name, version, enable_validation_layers),
-	device_(create_device(window_, instance_, *window.surface())),
-	swapchain_(device_, window_),
+	surface_(window.create_surface(instance_)),
+	device_(instance_, surface_),
+	swapchain_(device_, window_, surface_),
 	pipeline_(create_pipeline(device_, swapchain_)),
 	global_allocator_(device_, pipeline_.global_set_layout(), pipeline_.global_bindings(), max_frames_in_flight),
 	material_allocator_(device_, pipeline_.material_set_layout(), pipeline_.material_bindings()),
 	frames_(create_frames(max_frames_in_flight)),
 	commands_(create_commands(device_, max_frames_in_flight)),
 	present_complete_semaphores_(create_present_complete_semaphores(device_, max_frames_in_flight)),
-	render_finished_semaphores_(create_render_finished_semaphores(device_, max_frames_in_flight)),
+	render_finished_semaphores_(create_render_finished_semaphores(device_, swapchain_.images().size())),
 	in_flight_fences_(create_in_flight_fences(device_, max_frames_in_flight)),
 	framebuffer_resized_(false)
 {
 	set_window_settings();
-}
-
-Device Renderer::create_device(Window& window, Instance& instance, vk::SurfaceKHR surface) const
-{
-	if (!window.create_surface(instance)) log::fatal("Renderer: could not create window surface.");
-	return Device(instance, surface);
 }
 
 Pipeline Renderer::create_pipeline(const Device& device, Swapchain& swapchain) const
@@ -64,6 +59,12 @@ std::vector<FrameData> Renderer::create_frames(u8 count)
 			.global_set = global_allocator_.allocate(),
 			.draws = {}
 		};
+
+		DescriptorWriter()
+			.write(0, frame.camera)
+			.update(device_, frame.global_set);
+
+		frames.emplace_back(std::move(frame));
 	}
 
 	return frames;
@@ -97,12 +98,12 @@ std::vector<vk::raii::Semaphore> Renderer::create_present_complete_semaphores(co
 	return semaphores;
 }
 
-std::vector<vk::raii::Semaphore> Renderer::create_render_finished_semaphores(const Device& device, u8 max_frames_in_flight)
+std::vector<vk::raii::Semaphore> Renderer::create_render_finished_semaphores(const Device& device, u64 swapchain_image_count)
 {
 	std::vector<vk::raii::Semaphore> semaphores;
-	semaphores.reserve(max_frames_in_flight);
+	semaphores.reserve(swapchain_image_count);
 
-	for (u64 i = 0; i < max_frames_in_flight; i++)
+	for (u64 i = 0; i < swapchain_image_count; i++)
 	{
 		semaphores.emplace_back(device.logical(), vk::SemaphoreCreateInfo());
 	}
@@ -138,7 +139,8 @@ void Renderer::recreate_swapchain()
 	// PERF slow, instead of waiting, just pass the old swapchain as oldSwapchain in the new swapchain
 	// and destroy the old swapchain as soon as we're finished using it
 	device_.logical().waitIdle();
-	swapchain_.recreate(device_, window_);
+	swapchain_.recreate(device_, window_, surface_);
+	render_finished_semaphores_ = create_render_finished_semaphores(device_, swapchain_.images().size());
 }
 
 void Renderer::record_command_buffer(u64 image_index)
@@ -400,7 +402,6 @@ void Renderer::draw_frame()
 		log::warn("Renderer: error while waiting for fence.");
 		return;
 	}
-
 	FrameData& frame = frames_[curr_frame_];
 
 	frame.draws = std::move(pending_draws_);

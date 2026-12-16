@@ -42,6 +42,7 @@ namespace fluffy_fox::gfx
 
 		Window& window_;
 		Instance instance_;
+		vk::raii::SurfaceKHR surface_;
 		Device device_;
 		Swapchain swapchain_;
 		Pipeline pipeline_;
@@ -61,12 +62,11 @@ namespace fluffy_fox::gfx
 
 		bool framebuffer_resized_;
 
-		Device create_device(Window& window, Instance& instance, vk::SurfaceKHR surface) const;
 		Pipeline create_pipeline(const Device& device, Swapchain& swapchain) const;
 		std::vector<FrameData> create_frames(u8 count);
 		std::vector<Command> create_commands(const Device& device, u8 max_frames_in_flight) const;
 		std::vector<vk::raii::Semaphore> create_present_complete_semaphores(const Device& device, u8 max_frames_in_flight);
-		std::vector<vk::raii::Semaphore> create_render_finished_semaphores(const Device& device, u8 max_frames_in_flight);
+		std::vector<vk::raii::Semaphore> create_render_finished_semaphores(const Device& device, u64 swapchain_image_count);
 		std::vector<vk::raii::Fence> create_in_flight_fences(const Device& device, u8 max_frames_in_flight);
 
 		void recreate_swapchain();

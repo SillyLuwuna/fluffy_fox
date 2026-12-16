@@ -22,7 +22,6 @@ namespace fluffy_fox::gfx
 		fluff::Event<i32, i32> resize_event_;
 		fluff::Event<bool> focus_event_;
 		bool waiting_for_focus_;
-		vk::raii::SurfaceKHR surface_;
 
 		void setup_events();
 		static void resize_callback(GLFWwindow* window, i32 width, i32 height);
@@ -52,10 +51,7 @@ namespace fluffy_fox::gfx
 
 		static std::vector<std::string> get_required_extensions();
 
-		bool create_surface(Instance& vulkan_instance);
-		inline const vk::raii::SurfaceKHR& surface() const { return surface_; } // FIXME the ownership shouldn't be on Window, but the creation should
-		inline vk::raii::SurfaceKHR take_surface() { return std::move(surface_); } // FIXME remove this
-		void destroy_surface(); // FIXME
+		vk::raii::SurfaceKHR create_surface(Instance& vulkan_instance);
 
 		bool should_close() const;
 		void poll_events() const;

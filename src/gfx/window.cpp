@@ -9,8 +9,7 @@ Window::Window(const std::string& name, i32 width, i32 height) :
 	width_(width),
 	height_(height),
 	window_(nullptr),
-	waiting_for_focus_(false),
-	surface_(nullptr)
+	waiting_for_focus_(false)
 {
 	// glfwInitHint(GLFW_PLATFORM, GLFW_PLATFORM_X11); // FIXME remove this line
 	if (!glfwInit())
@@ -64,11 +63,9 @@ Window::Window(Window&& other) :
 	window_(other.window_),
 	resize_event_(std::move(other.resize_event_)),
 	focus_event_(std::move(other.focus_event_)),
-	waiting_for_focus_(other.waiting_for_focus_),
-	surface_(std::move(other.surface_))
+	waiting_for_focus_(other.waiting_for_focus_)
 {
 	other.window_ = nullptr;
-	other.surface_ = nullptr;
 }
 
 Window& Window::operator=(Window&& other)
@@ -79,10 +76,8 @@ Window& Window::operator=(Window&& other)
 	resize_event_ = std::move(other.resize_event_);
 	focus_event_ = std::move(other.focus_event_);
 	waiting_for_focus_ = other.waiting_for_focus_;
-	surface_ = std::move(other.surface_);
 
 	other.window_ = nullptr;
-	other.surface_ = nullptr;
 
 	return *this;
 }
@@ -136,28 +131,17 @@ std::vector<std::string> Window::get_required_extensions()
 }
 
 // returns nullptr when surface
-bool Window::create_surface(Instance& vulkan_instance)
+vk::raii::SurfaceKHR Window::create_surface(Instance& vulkan_instance)
 {
-	if (surface_ != nullptr)
-	{
-		log::warn("Window: attempt at overwriting window surface.");
-		return false;
-	}
-
 	VkSurfaceKHR surface;
 	bool success = glfwCreateWindowSurface(*vulkan_instance.instance(), window_, nullptr, &surface) == 0;
 
-	if (success)
+	if (!success)
 	{
-		surface_ = vk::raii::SurfaceKHR(vulkan_instance.instance(), surface);
+		log::fatal("Window: could not create surface");
 	}
 
-	return success;
-}
-
-void Window::destroy_surface()
-{
-	surface_ = nullptr;
+	return vk::raii::SurfaceKHR(vulkan_instance.instance(), surface);
 }
 
 bool Window::should_close() const

@@ -62,15 +62,22 @@ int main()
 	float angle = 0.0f;
 	std::chrono::steady_clock::time_point last = std::chrono::steady_clock::now();
 
-	gfx::Transform transform {
+	gfx::Transform transform_0 {
 		.position = {0, 0, 0},
+		.rotation = {0, 0, 0},
+		.scale = {1.0, 1.0, 1.0}
+	};
+
+	gfx::Transform transform_1 {
+		.position = {1, 1, 0},
 		.rotation = {0, 0, 0},
 		.scale = {1.0, 1.0, 1.0}
 	};
 
 	glm::mat4 view = glm::lookAt(glm::vec3(2.0f, 2.0f, 2.0f), glm::vec3(0.0f, 0.0f, 0.0f), glm::vec3(0.0f, 0.0f, 1.0f));
 	// glm::mat4 proj = glm::perspective(glm::radians(45.0f), static_cast<float>(swapchain->extent().width) / static_cast<float>(swapchain->extent().height), 0.1f, 10.0f);
-	glm::mat4 proj = glm::perspective(glm::radians(45.0f), (float)(2560.0 / 1440.0), 0.1f, 10.0f);
+	// glm::mat4 proj = glm::perspective(glm::radians(45.0f), (float)(2560.0 / 1440.0), 0.1f, 10.0f);
+	glm::mat4 proj = glm::perspective(glm::radians(45.0f), (float)(16.0 / 9.0), 0.1f, 10.0f);
 
 	while (!window.should_close())
 	{
@@ -79,14 +86,18 @@ int main()
 		std::chrono::steady_clock::time_point curr = std::chrono::steady_clock::now();
 		float delta_time = std::chrono::duration_cast<std::chrono::microseconds>(curr - last).count() / 1000000.0;
 		angle += glm::radians(90.0f) * delta_time;
+		transform_0.rotation[2] = angle;
+		transform_1.rotation[2] = angle + 1;
 
 		// renderer.set_camera(gfx::Camera::perspective(90, {0, 0, 5}, {0, 0, 0}));
+
 		renderer.set_camera(view, proj);
 
-		transform.position[1] = angle;
-		renderer.draw(mesh, transform);
+		renderer.draw(mesh, transform_0);
+		renderer.draw(mesh, transform_1);
 
 		renderer.draw_frame();
+
 		last = curr;
 	}
 

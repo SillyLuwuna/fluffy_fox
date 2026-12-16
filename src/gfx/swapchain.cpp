@@ -5,19 +5,19 @@
 
 using namespace fluffy_fox::gfx;
 
-Swapchain::Swapchain(const Device& device, const Window& window) :
-	extent_(choose_extent(device, window)),
-	surface_format_(choose_surface_format(device, window)),
-	swapchain_(create_swapchain(device, window)),
+Swapchain::Swapchain(const Device& device, const Window& window, vk::SurfaceKHR surface) :
+	extent_(choose_extent(device, window, surface)),
+	surface_format_(choose_surface_format(device, surface)),
+	swapchain_(create_swapchain(device, surface)),
 	images_(swapchain_.getImages()),
 	image_views_(create_image_views(device)),
 	color_(create_color_image(device)),
 	depth_(create_depth_image(device))
 { }
 
-vk::Extent2D Swapchain::choose_extent(const Device& device, const Window& window)
+vk::Extent2D Swapchain::choose_extent(const Device& device, const Window& window, vk::SurfaceKHR surface)
 {
-	vk::SurfaceCapabilitiesKHR capabilities = device.physical().getSurfaceCapabilitiesKHR(*window.surface());
+	vk::SurfaceCapabilitiesKHR capabilities = device.physical().getSurfaceCapabilitiesKHR(surface);
 	if (capabilities.currentExtent.width != std::numeric_limits<u32>::max())
 	{
 		// if not allowed to specify resolution
@@ -32,9 +32,9 @@ vk::Extent2D Swapchain::choose_extent(const Device& device, const Window& window
 	};
 }
 
-vk::SurfaceFormatKHR Swapchain::choose_surface_format(const Device& device, const Window& window)
+vk::SurfaceFormatKHR Swapchain::choose_surface_format(const Device& device, vk::SurfaceKHR surface)
 {
-	std::vector<vk::SurfaceFormatKHR> available_formats = device.physical().getSurfaceFormatsKHR(*window.surface());
+	std::vector<vk::SurfaceFormatKHR> available_formats = device.physical().getSurfaceFormatsKHR(surface);
 
 	for (u64 i = 0; i < available_formats.size(); i++)
 	{
@@ -51,9 +51,9 @@ vk::SurfaceFormatKHR Swapchain::choose_surface_format(const Device& device, cons
 	return available_formats[0]; // fallback
 }
 
-vk::PresentModeKHR Swapchain::choose_present_mode(const Device& device, const Window& window)
+vk::PresentModeKHR Swapchain::choose_present_mode(const Device& device, vk::SurfaceKHR surface)
 {
-	std::vector<vk::PresentModeKHR> available_present_modes = device.physical().getSurfacePresentModesKHR(*window.surface());
+	std::vector<vk::PresentModeKHR> available_present_modes = device.physical().getSurfacePresentModesKHR(surface);
 
 	vk::PresentModeKHR best_present_mode = vk::PresentModeKHR::eFifo;
 
@@ -75,9 +75,9 @@ vk::PresentModeKHR Swapchain::choose_present_mode(const Device& device, const Wi
 	return best_present_mode;
 }
 
-u32 Swapchain::choose_min_image_count(const Device& device, const Window& window)
+u32 Swapchain::choose_min_image_count(const Device& device, vk::SurfaceKHR surface)
 {
-	vk::SurfaceCapabilitiesKHR surface_capabilities = device.physical().getSurfaceCapabilitiesKHR(*window.surface());
+	vk::SurfaceCapabilitiesKHR surface_capabilities = device.physical().getSurfaceCapabilitiesKHR(surface);
 
 	u32 min_image_count = std::max(3u, surface_capabilities.minImageCount);
 	if ((0 < surface_capabilities.maxImageCount) && (surface_capabilities.maxImageCount < min_image_count))
@@ -88,14 +88,14 @@ u32 Swapchain::choose_min_image_count(const Device& device, const Window& window
 	return min_image_count;
 }
 
-vk::raii::SwapchainKHR Swapchain::create_swapchain(const Device& device, const Window& window)
+vk::raii::SwapchainKHR Swapchain::create_swapchain(const Device& device, vk::SurfaceKHR surface)
 {
-	vk::SurfaceCapabilitiesKHR surface_capabilities = device.physical().getSurfaceCapabilitiesKHR(*window.surface());
-	u32 min_image_count = choose_min_image_count(device, window);
-	vk::PresentModeKHR present_mode = choose_present_mode(device, window);
+	vk::SurfaceCapabilitiesKHR surface_capabilities = device.physical().getSurfaceCapabilitiesKHR(surface);
+	u32 min_image_count = choose_min_image_count(device, surface);
+	vk::PresentModeKHR present_mode = choose_present_mode(device, surface);
 
 	vk::SwapchainCreateInfoKHR swapchain_create_info {
-		.surface = *window.surface(),
+		.surface = surface,
 		.minImageCount = min_image_count,
 		.imageFormat = surface_format_.format,
 		.imageColorSpace = surface_format_.colorSpace,
@@ -132,14 +132,14 @@ std::vector<vk::raii::ImageView> Swapchain::create_image_views(const Device& dev
 	return image_views;
 }
 
-void Swapchain::recreate(const Device& device, const Window& window)
+void Swapchain::recreate(const Device& device, const Window& window, vk::SurfaceKHR surface)
 {
 	image_views_.clear();
 	swapchain_ = nullptr;
 
-	extent_ = choose_extent(device, window);
-	surface_format_ = choose_surface_format(device, window);
-	swapchain_ = create_swapchain(device, window);
+	extent_ = choose_extent(device, window, surface);
+	surface_format_ = choose_surface_format(device, surface);
+	swapchain_ = create_swapchain(device, surface);
 	images_ = swapchain_.getImages();
 	image_views_ = create_image_views(device);
 	color_ = create_color_image(device);
