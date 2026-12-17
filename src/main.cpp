@@ -3,6 +3,7 @@
 #include <spdlog/spdlog.h>
 
 #include <glm/glm.hpp>
+#include "gfx/gpu_assets.hpp"
 #include "gfx/renderer.hpp"
 #include "gfx/window.hpp"
 #include "core/log.hpp"
@@ -15,7 +16,7 @@ void setup_logger()
 
 	auto stdout_sink = std::make_shared<spdlog::sinks::stdout_color_sink_mt>();
 	stdout_sink->set_level(spdlog::level::debug);
-	stdout_sink->set_pattern("[%^%=9l%$] %v");
+	stdout_sink->set_pattern("[%^%l%$]  %v");
 
 	auto file_rotating_sink = std::make_shared<spdlog::sinks::rotating_file_sink_mt>("logs/log.txt", 1048576 * 10, 5);
 	file_rotating_sink->set_level(spdlog::level::trace);
@@ -55,21 +56,10 @@ int main()
 		validation_layers
 	);
 
-	ResourceHandle<GltfFile> wolf_gltf_file = ResourceManager::instance().load<GltfFile>("models/source/kiu_1015162433_texture.glb");
-	// TODO make a resource handle of the gltf file inside the mesh, it's life cycle is managed automatically
-	ResourceHandle<Mesh> wolf_mesh = ResourceManager::instance().load<Mesh>("wolf_mesh_0", renderer.device(), std::move(wolf_gltf_file), 0); // FIXME only mesh 0
-	if (!wolf_mesh) log::fatal("Could not load wolf mesh\n");
+	GpuAssets gpu_assets(renderer);
 
-	ResourceHandle<GltfFile> shiba_gltf_file = ResourceManager::instance().load<GltfFile>("models/shiba.glb");
-	ResourceHandle<Mesh> shiba_mesh_0 = ResourceManager::instance().load<Mesh>("shiba_mesh_0", renderer.device(), std::move(shiba_gltf_file), 0);
-	shiba_gltf_file = ResourceManager::instance().load<GltfFile>("models/shiba.glb"); // FIXME should not move the gltf file into the mesh
-	ResourceHandle<Mesh> shiba_mesh_1 = ResourceManager::instance().load<Mesh>("shiba_mesh_1", renderer.device(), std::move(shiba_gltf_file), 1);
-	shiba_gltf_file = ResourceManager::instance().load<GltfFile>("models/shiba.glb"); // FIXME should not move the gltf file into the mesh
-	ResourceHandle<Mesh> shiba_mesh_2 = ResourceManager::instance().load<Mesh>("shiba_mesh_2", renderer.device(), std::move(shiba_gltf_file), 2);
-	// FIXME should bundle all meshes into one
-	if (!shiba_mesh_0) log::fatal("Could not load shiba mesh 0\n");
-	if (!shiba_mesh_1) log::fatal("Could not load shiba mesh 1\n");
-	if (!shiba_mesh_2) log::fatal("Could not load shiba mesh 1\n");
+	std::vector<ResourceHandle<Mesh>> wolf_meshes = gpu_assets.load_all_meshes("models/source/kiu_1015162433_texture.glb");
+	std::vector<ResourceHandle<Mesh>> shiba_meshes = gpu_assets.load_all_meshes("models/shiba.glb");
 
 	float angle = 0.0f;
 	std::chrono::steady_clock::time_point last = std::chrono::steady_clock::now();
@@ -106,10 +96,14 @@ int main()
 
 		renderer.set_camera(gfx::Camera::perspective({2, 2, 2}, {0, 0, 0}, 45));
 
-		renderer.draw(wolf_mesh, wolf_transform, { .tint = {1, 0, 0} });
-		renderer.draw(shiba_mesh_0, shiba_transform);
-		renderer.draw(shiba_mesh_1, shiba_transform, { .tint = {0, 1, 0} });
-		renderer.draw(shiba_mesh_2, shiba_transform);
+		for (ResourceHandle<Mesh>& wolf_mesh : wolf_meshes)
+		{
+			renderer.draw(wolf_mesh, wolf_transform, { .tint = {1, 0, 0} });
+		}
+		for (ResourceHandle<Mesh>& shiba_mesh : shiba_meshes)
+		{
+			renderer.draw(shiba_mesh, shiba_transform, { .tint = {0, 1, 0} });
+		}
 
 		renderer.draw_frame();
 

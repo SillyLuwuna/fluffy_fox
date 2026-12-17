@@ -1,21 +1,21 @@
 #include "gfx/resources/mesh.hpp"
 #include "gfx/gpu.hpp"
+#include "core/log.hpp"
 
 #include <iostream>
 
 using namespace fluffy_fox;
 
 Mesh::Mesh(
-	const std::string& id,
-	const Device& device,
-	ResourceHandle<GltfFile> gltf_file,
-	u32 mesh_idx
+	const std::string& gltf_file_path,
+	const Params& params
 ) :
-	Resource(id),
-	device_(device),
-	gltf_file_(std::move(gltf_file)),
-	mesh_idx_(mesh_idx),
-	material_tint_(device)
+	Resource(gltf_file_path),
+	device_(params.device),
+	gltf_file_path_(gltf_file_path),
+	gltf_file_(nullptr),
+	mesh_idx_(params.mesh_idx),
+	material_tint_(params.device)
 {
 	material_tint_.set({0, 0, 0});
 }
@@ -27,6 +27,10 @@ Mesh::~Mesh()
 
 bool Mesh::do_load()
 {
+	log::info(gltf_file_path_);
+	gltf_file_ = ResourceManager::instance().load<GltfFile>(gltf_file_path_);
+	if (!gltf_file_) return false;
+
 	const tg3_model& model = *(*gltf_file_).model().get();
 
 	if (model.meshes_count <= 0) return false;
@@ -43,16 +47,15 @@ bool Mesh::do_load()
 		if (!geometry.is_valid()) return false;
 
 
-		const std::string idx = get_id() + "#texture/" + std::to_string(primitive_idx);
-		const std::string base_dir = "models";
-		ResourceHandle<Texture> texture = ResourceManager::instance().load<Texture>(
-			idx,
-			device_,
-			base_dir,
-			gltf_file_,
-			mesh_idx_,
-			primitive_idx
-		);
+		// const std::string idx = get_id() + "#texture/" + std::to_string(primitive_idx);
+		const std::string base_dir = "models"; // FIXME constant
+		ResourceHandle<Texture> texture = ResourceManager::instance().load<Texture>(get_id(), {
+			.device = device_,
+			.base_dir = base_dir,
+			.gltf_file = gltf_file_,
+			.mesh_idx = mesh_idx_,
+			.primitive_idx = primitive_idx
+		});
 
 		if (!texture) return false;
 

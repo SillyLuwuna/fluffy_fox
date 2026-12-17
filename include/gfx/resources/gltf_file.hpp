@@ -158,7 +158,9 @@ protected:
 	void do_unload() override;
 
 public:
-	explicit GltfFile(const std::string& id);
+	using Params = NoParams;
+
+	explicit GltfFile(const std::string& id, const Params&);
 	~GltfFile() override;
 
 	inline const tinygltf3::Model& model() const { return model_; }
@@ -188,6 +190,8 @@ public:
 
 		return true;
 	}
+
+	u64 mesh_count();
 };
 
 }

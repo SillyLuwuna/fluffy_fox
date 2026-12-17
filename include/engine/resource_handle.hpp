@@ -42,7 +42,8 @@ namespace fluffy_fox
 			return *this;
 		}
 
-		ResourceHandle& operator=(std::nullptr_t null);
+		ResourceHandle(std::nullptr_t);
+		ResourceHandle& operator=(std::nullptr_t);
 
 		T* get() const;
 		bool is_valid() const;
@@ -113,6 +114,9 @@ namespace fluffy_fox
 
 		return *this;
 	}
+
+	template<typename T>
+	ResourceHandle<T>::ResourceHandle(std::nullptr_t) : ResourceHandle<T>() { }
 
 	template<typename T>
 	ResourceHandle<T>& ResourceHandle<T>::operator=(std::nullptr_t)

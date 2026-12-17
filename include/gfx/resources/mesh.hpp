@@ -33,6 +33,7 @@ namespace fluffy_fox
 	{
 	private:
 		const Device& device_;
+		std::string gltf_file_path_;
 		ResourceHandle<GltfFile> gltf_file_;
 		u32 mesh_idx_;
 		std::vector<Geometry> geometry_;
@@ -49,11 +50,17 @@ namespace fluffy_fox
 		void do_unload() override;
 
 	public:
+		struct Params
+		{
+			const Device& device;
+			u32 mesh_idx;
+
+			std::string key() const { return "#mesh" + std::to_string(mesh_idx); }
+		};
+
 		explicit Mesh(
-			const std::string& id,
-			const Device& device,
-			ResourceHandle<GltfFile> gltf_file,
-			u32 mesh_idx
+			const std::string& gltf_file_path,
+			const Params& params
 		);
 
 		~Mesh() override;
@@ -61,7 +68,6 @@ namespace fluffy_fox
 		inline const std::vector<vk::DescriptorSet>& material_sets() const { return material_sets_; }
 		inline void set_material_sets(std::vector<vk::DescriptorSet>&& sets) { material_sets_ = std::move(sets); }
 		inline const UniformBuffer<glm::vec3>& material_tint() const { return material_tint_; }
-		// inline void set_material_tint_buffer(UniformBuffer<glm::vec3>&& tint_buffer) { material_tint_ = std::move(tint_buffer); }
 		inline void set_material_tint(glm::vec3 tint) { material_tint_.set(tint); }
 
 		inline const std::vector<Geometry>& geometry() const { return geometry_; }

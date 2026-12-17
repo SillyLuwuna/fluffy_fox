@@ -3,13 +3,13 @@
 
 using namespace fluffy_fox;
 
-Texture::Texture(const std::string& id, const Device& device, const std::string& base_dir, ResourceHandle<GltfFile> gltf_file, u32 mesh_idx, u32 primitive_idx) :
+Texture::Texture(const std::string& id, const Params& params) :
 	Resource(id),
-	device_(device),
-	base_dir_(base_dir),
-	gltf_file_(std::move(gltf_file)),
-	mesh_idx_(mesh_idx),
-	primitive_idx_(primitive_idx),
+	device_(params.device),
+	base_dir_(params.base_dir),
+	gltf_file_(std::move(params.gltf_file)),
+	mesh_idx_(params.mesh_idx),
+	primitive_idx_(params.primitive_idx),
 	gpu_image_(GpuImage::empty()),
 	sampler_(nullptr)
 { }

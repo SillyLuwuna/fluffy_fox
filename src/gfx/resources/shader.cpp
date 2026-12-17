@@ -6,11 +6,11 @@ using namespace fluff::types;
 
 using namespace fluffy_fox;
 
-Shader::Shader(const std::string& id, const Device& device, vk::ShaderStageFlagBits shader_stage) :
+Shader::Shader(const std::string& id, const Params& params) :
 	Resource(id),
-	device_(device),
+	device_(params.device),
 	shader_module_(nullptr),
-	stage_(shader_stage)
+	stage_(params.shader_stage)
 {
 
 }

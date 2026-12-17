@@ -4,6 +4,11 @@
 
 namespace fluffy_fox
 {
+	struct NoParams
+	{
+		std::string key() const { return {}; }
+	};
+
 	class Resource
 	{
 	private:
@@ -11,6 +16,8 @@ namespace fluffy_fox
 		bool loaded_;
 
 	public:
+		using Params = NoParams;
+
 		explicit Resource(const std::string& id);
 		virtual ~Resource() = default;
 

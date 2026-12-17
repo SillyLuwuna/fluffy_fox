@@ -33,10 +33,10 @@ Renderer::Renderer(
 
 Pipeline Renderer::create_pipeline(const Device& device, Swapchain& swapchain) const
 {
-	ResourceHandle<Shader> shader = ResourceManager::instance().load<Shader>(
-		"shaders/slang.spv",
-		device,
-		vk::ShaderStageFlagBits::eAllGraphics
+	ResourceHandle<Shader> shader = ResourceManager::instance().load<Shader>( "shaders/slang.spv", {
+			.device = device,
+			.shader_stage = vk::ShaderStageFlagBits::eAllGraphics
+		}
 	);
 
 	if (!shader) log::fatal("Pipeline: could not get shader.");

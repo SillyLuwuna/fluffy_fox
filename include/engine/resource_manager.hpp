@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/log.hpp"
 #include <memory>
 #include <string>
 #include <typeindex>
@@ -32,15 +33,16 @@ namespace fluffy_fox
 			i32 ref_count;
 		};
 
+		// PERF replace double map with just typeid(T).name() + ":" + ... as key
 		std::unordered_map<
 			std::type_index,
 			std::unordered_map<std::string, ResourceData>
 		> resources_;
 
 		template <typename T>
-		T* get_resource(const std::string& resource_id)
+		static T* get_resource(const std::string& resource_id)
 		{
-			auto& type_resources = resources_[std::type_index(typeid(T))];
+			auto& type_resources = ResourceManager::instance().resources_[std::type_index(typeid(T))];
 			auto it = type_resources.find(resource_id);
 
 			if (it != type_resources.end())
@@ -52,18 +54,17 @@ namespace fluffy_fox
 		}
 
 		template <typename T>
-		void release(const std::string& resource_id);
+		static void release(const std::string& resource_id);
 
 		template <typename T>
-		void increment_ref_count(const std::string& resource_id)
+		static void increment_ref_count(const std::string& resource_id)
 		{
-			resources_[std::type_index(typeid(T))][resource_id].ref_count++;
+			ResourceManager::instance().resources_[std::type_index(typeid(T))][resource_id].ref_count++;
 		}
 
-		// FIXME use this in destructor
-		void unload_all()
+		static void unload_all()
 		{
-			for (auto& [type, type_resources] : resources_)
+			for (auto& [type, type_resources] : ResourceManager::instance().resources_)
 			{
 				for (auto& [id, resource_data] : type_resources)
 				{
@@ -85,16 +86,13 @@ namespace fluffy_fox
 			unload_all();
 		}
 
-		template <typename T, typename... Args>
-		ResourceHandle<T> load(const std::string& resource_id, Args&&... args);
-
-		// template <typename T>
-		// ResourceHandle<T> get(const std::string& resource_id);
+		template <typename T>
+		static ResourceHandle<T> load(const std::string& resource_id, const typename T::Params& params = {});
 
 		template <typename T>
-		bool has_resource(const std::string& resource_id)
+		static bool has_resource(const std::string& resource_id)
 		{
-			return resources_[std::type_index(typeid(T))].contains(resource_id);
+			return ResourceManager::instance().resources_[std::type_index(typeid(T))].contains(resource_id);
 		}
 	};
 }
@@ -103,21 +101,24 @@ namespace fluffy_fox
 
 namespace fluffy_fox
 {
-	template <typename T, typename... Args>
-	ResourceHandle<T> ResourceManager::load(const std::string& resource_id, Args&&... args)
+	template <typename T>
+	ResourceHandle<T> ResourceManager::load(const std::string& path, const typename T::Params& params)
 	{
+		ResourceManager& instance = ResourceManager::instance();
+		const std::string resource_id = path + params.key();
+
 		static_assert(std::is_base_of<Resource, T>::value, "T must derive from Resource");
 
-		auto& type_resources = resources_[std::type_index(typeid(T))];
+		auto& type_resources = instance.resources_[std::type_index(typeid(T))];
 		auto it = type_resources.find(resource_id);
 
 		if (it != type_resources.end())
 		{
 			type_resources[resource_id].ref_count++;
-			return ResourceHandle<T>(resource_id, this);
+			return ResourceHandle<T>(resource_id, &instance);
 		}
 
-		std::shared_ptr<T> resource = std::make_shared<T>(resource_id, std::forward<Args>(args)...);
+		std::shared_ptr<T> resource = std::make_shared<T>(path, params);
 		if (!resource->load())
 		{
 			return ResourceHandle<T>();
@@ -126,13 +127,13 @@ namespace fluffy_fox
 		type_resources[resource_id].resource = resource;
 		type_resources[resource_id].ref_count = 1;
 
-		return ResourceHandle<T>(resource_id, this);
+		return ResourceHandle<T>(resource_id, &instance);
 	}
 
 	template <typename T>
 	void ResourceManager::release(const std::string& resource_id)
 	{
-		auto& type_resources = resources_[std::type_index(typeid(T))];
+		auto& type_resources = ResourceManager::instance().resources_[std::type_index(typeid(T))];
 		auto it = type_resources.find(resource_id);
 
 		if (it == type_resources.end()) return;

@@ -1,9 +1,10 @@
 #include "gfx/resources/gltf_file.hpp"
+#include "core/log.hpp"
 #include <iostream>
 
 using namespace fluffy_fox;
 
-GltfFile::GltfFile(const std::string& id) :
+GltfFile::GltfFile(const std::string& id, const Params&) :
 	Resource(id)
 { }
 
@@ -42,7 +43,7 @@ void GltfFile::print_error(tinygltf3::ErrorStack& errors)
 		error += "[" + std::to_string((int)errors.entry(i)->severity) + "] ";
 		error += errors.entry(i)->message ? errors.entry(i)->message : "(null)";
 	}
-	std::cout << error << "\n";
+	log::error(error);
 }
 
 i32 GltfFile::find_attribute(const tg3_primitive& primitive, const char* name)
@@ -56,4 +57,9 @@ i32 GltfFile::find_attribute(const tg3_primitive& primitive, const char* name)
 	}
 
 	return -1;
+}
+
+u64 GltfFile::mesh_count()
+{
+	return model_.get()->meshes_count;
 }
