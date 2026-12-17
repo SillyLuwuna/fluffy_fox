@@ -29,6 +29,7 @@ Renderer::Renderer(
 	present_complete_semaphores_(create_present_complete_semaphores(device_, max_frames_in_flight)),
 	render_finished_semaphores_(create_render_finished_semaphores(device_, swapchain_.images().size())),
 	in_flight_fences_(create_in_flight_fences(device_, max_frames_in_flight)),
+	clear_color_(0, 0, 0),
 	framebuffer_resized_(false)
 {
 	set_window_settings();
@@ -187,7 +188,7 @@ void Renderer::record_command_buffer(u64 image_index)
 		1
 	);
 
-	vk::ClearValue clear_color = vk::ClearColorValue(0.0f, 0.0f, 0.0f, 1.0f);
+	vk::ClearValue clear_color = vk::ClearColorValue(clear_color_.r, clear_color_.g, clear_color_.b, 1.0f);
 	vk::ClearValue clear_depth = vk::ClearDepthStencilValue(1.0f, 0);
 
 	vk::RenderingAttachmentInfo color_attachment_info = {
@@ -319,6 +320,11 @@ void Renderer::on_window_focus(bool focus)
 Instance::Version Renderer::make_version(u32 major, u32 minor, u32 patch)
 {
 	return VK_MAKE_VERSION(major, minor, patch);
+}
+
+void Renderer::set_clear_color(const glm::vec3& color)
+{
+	clear_color_ = color;
 }
 
 void Renderer::set_camera(const glm::mat4& view, const glm::mat4& proj)

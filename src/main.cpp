@@ -91,6 +91,8 @@ int main()
 	// glm::mat4 proj = glm::perspective(glm::radians(45.0f), (float)(2560.0 / 1440.0), 0.1f, 10.0f);
 	glm::mat4 proj = glm::perspective(glm::radians(45.0f), (float)(16.0 / 9.0), 0.1f, 10.0f);
 
+	renderer.set_clear_color({0.00, 0.75, 1.00});
+
 	double elapsed = 0;
 	u64 count = 0;
 	while (!window.should_close())
