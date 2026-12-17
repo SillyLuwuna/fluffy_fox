@@ -34,6 +34,11 @@ namespace fluffy_fox::gfx
 		std::vector<DrawCmd> draws;
 	};
 
+	struct DrawOpts
+	{
+		glm::vec3 tint = {0, 0, 0};
+	};
+
 	class Renderer
 	{
 	private:
@@ -95,7 +100,7 @@ namespace fluffy_fox::gfx
 		constexpr const Device& device() const { return device_; }
 
 		void set_camera(const glm::mat4& view, const glm::mat4& proj); // TODO make function signature like set_camera(fov, pos, looking_at)
-		void draw(const ResourceHandle<Mesh>& mesh, const Transform& transform);
+		void draw(const ResourceHandle<Mesh>& mesh, const Transform& transform, const DrawOpts& draw_options = {});
 		void draw_frame();
 	};
 }

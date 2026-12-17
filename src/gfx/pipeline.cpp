@@ -37,7 +37,13 @@ std::vector<vk::DescriptorSetLayoutBinding> Pipeline::material_bindings()
 			.descriptorType = vk::DescriptorType::eCombinedImageSampler,
 			.descriptorCount = 1,
 			.stageFlags = vk::ShaderStageFlagBits::eFragment
-		}
+		},
+		{
+			.binding = 1,
+			.descriptorType = vk::DescriptorType::eUniformBuffer,
+			.descriptorCount = 1,
+			.stageFlags = vk::ShaderStageFlagBits::eFragment
+		},
 	};
 }
 

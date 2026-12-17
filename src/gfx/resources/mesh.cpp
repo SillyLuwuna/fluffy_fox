@@ -14,8 +14,11 @@ Mesh::Mesh(
 	Resource(id),
 	device_(device),
 	gltf_file_(std::move(gltf_file)),
-	mesh_idx_(mesh_idx)
-{ }
+	mesh_idx_(mesh_idx),
+	material_tint_(device)
+{
+	material_tint_.set({0, 0, 0});
+}
 
 Mesh::~Mesh()
 {

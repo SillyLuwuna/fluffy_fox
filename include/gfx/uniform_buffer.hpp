@@ -28,6 +28,7 @@ namespace fluffy_fox::gfx
 				sizeof(T),
 				vk::BufferUsageFlagBits::eUniformBuffer,
 				vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent
+				// PERF provide an option for eDeviceLocal for fast storage, upload to it using a staging buffer
 			)),
 			mapped_memory_(static_cast<T*>(
 				buffer_.memory.mapMemory(0, sizeof(T)))
@@ -59,6 +60,13 @@ namespace fluffy_fox::gfx
 		inline void set(const T& obj)
 		{
 			memcpy(mapped_memory_, &obj, sizeof(T));
+		}
+
+		inline T get()
+		{
+			T obj;
+			memcpy(&obj, mapped_memory_, sizeof(T));
+			return obj;
 		}
 
 		vk::DescriptorBufferInfo descriptor_info() const

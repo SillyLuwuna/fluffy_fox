@@ -66,6 +66,7 @@ int main()
 	ResourceHandle<Mesh> shiba_mesh_1 = ResourceManager::instance().load<Mesh>("shiba_mesh_1", renderer.device(), std::move(shiba_gltf_file), 1);
 	shiba_gltf_file = ResourceManager::instance().load<GltfFile>("models/shiba.glb"); // FIXME should not move the gltf file into the mesh
 	ResourceHandle<Mesh> shiba_mesh_2 = ResourceManager::instance().load<Mesh>("shiba_mesh_2", renderer.device(), std::move(shiba_gltf_file), 2);
+	// FIXME should bundle all meshes into one
 	if (!shiba_mesh_0) log::fatal("Could not load shiba mesh 0\n");
 	if (!shiba_mesh_1) log::fatal("Could not load shiba mesh 1\n");
 	if (!shiba_mesh_2) log::fatal("Could not load shiba mesh 1\n");
@@ -76,7 +77,7 @@ int main()
 	gfx::Transform wolf_transform {
 		.position = {1, 0, 0},
 		.rotation = {0, 0, 0},
-		.scale = {1.0, 1.0, 1.0}
+		.scale = {0.5, 0.5, 0.5}
 	};
 
 	gfx::Transform shiba_transform {
@@ -90,14 +91,18 @@ int main()
 	// glm::mat4 proj = glm::perspective(glm::radians(45.0f), (float)(2560.0 / 1440.0), 0.1f, 10.0f);
 	glm::mat4 proj = glm::perspective(glm::radians(45.0f), (float)(16.0 / 9.0), 0.1f, 10.0f);
 
+	double elapsed = 0;
+	u64 count = 0;
 	while (!window.should_close())
 	{
 		window.poll_events();
 
 		std::chrono::steady_clock::time_point curr = std::chrono::steady_clock::now();
-		float delta_time = std::chrono::duration_cast<std::chrono::microseconds>(curr - last).count() / 1000000.0;
+		double delta_time = std::chrono::duration_cast<std::chrono::microseconds>(curr - last).count() / 1000000.0;
 		angle += glm::radians(90.0f) * delta_time;
 
+		wolf_transform.rotation[0] = angle;
+		wolf_transform.rotation[1] = angle;
 		wolf_transform.rotation[2] = angle;
 		shiba_transform.rotation[2] = -angle;
 
@@ -105,14 +110,24 @@ int main()
 
 		renderer.set_camera(view, proj);
 
-		renderer.draw(wolf_mesh, wolf_transform);
+		renderer.draw(wolf_mesh, wolf_transform, { .tint = {1, 0, 0} });
 		renderer.draw(shiba_mesh_0, shiba_transform);
-		renderer.draw(shiba_mesh_1, shiba_transform);
+		renderer.draw(shiba_mesh_1, shiba_transform, { .tint = {0, 1, 0} });
 		renderer.draw(shiba_mesh_2, shiba_transform);
 
 		renderer.draw_frame();
 
 		last = curr;
+
+		elapsed += delta_time;
+		count++;
+
+		if (elapsed >= 1.0)
+		{
+			std::cout << count << " fps\n";
+			elapsed = 0;
+			count = 0;
+		}
 	}
 
 	return 0;

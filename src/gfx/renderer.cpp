@@ -244,7 +244,7 @@ void Renderer::record_command_buffer(u64 image_index)
 
 	const FrameData& frame = frames_[curr_frame_];
 
-	cmd_bfr.bindDescriptorSets(
+	cmd_bfr.bindDescriptorSets( // PERF no need to bind this a second time if nothing changed
 		vk::PipelineBindPoint::eGraphics,
 		pipeline_.layout(),
 		0, // set 0
@@ -339,6 +339,7 @@ void Renderer::prepare_materials(Mesh& mesh)
 
 		DescriptorWriter()
 			.write(0, *texture)
+			.write(1, mesh.material_tint())
 			.update(device_, set);
 
 		sets.push_back(set);
@@ -347,16 +348,18 @@ void Renderer::prepare_materials(Mesh& mesh)
 	mesh.set_material_sets(std::move(sets));
 }
 
-void Renderer::draw(const ResourceHandle<Mesh>& mesh, const Transform& transform)
+void Renderer::draw(const ResourceHandle<Mesh>& mesh, const Transform& transform, const DrawOpts& draw_options)
 {
 	prepare_materials(*mesh);
+
+	mesh->set_material_tint(draw_options.tint);
 
 	DrawCmd draw_cmd {
 		.mesh = mesh,
 		.model = transform.matrix()
 	};
 
-	pending_draws_.emplace_back(draw_cmd);
+	pending_draws_.emplace_back(std::move(draw_cmd));
 }
 
 void Renderer::draw_frame()

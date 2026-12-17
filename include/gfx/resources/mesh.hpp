@@ -2,6 +2,7 @@
 
 #include "gfx/resources/geometry.hpp"
 #include "gfx/resources/texture.hpp"
+#include "gfx/uniform_buffer.hpp"
 #include "gfx/vertex.hpp"
 #define VULKAN_HPP_NO_STRUCT_CONSTRUCTORS
 #include <vulkan/vulkan_raii.hpp>
@@ -39,6 +40,7 @@ namespace fluffy_fox
 		std::vector<GpuBuffer> vertex_buffers_;
 
 		std::vector<vk::DescriptorSet> material_sets_; // handles to gpu memory with references the primitive's texture
+		UniformBuffer<glm::vec3> material_tint_;
 	
 		std::vector<Vertex> get_vertex_data(const Geometry& geometry, const Texture& texture);
 
@@ -57,7 +59,10 @@ namespace fluffy_fox
 		~Mesh() override;
 
 		inline const std::vector<vk::DescriptorSet>& material_sets() const { return material_sets_; }
-		inline void set_material_sets(std::vector<vk::DescriptorSet> sets) { material_sets_ = std::move(sets); }
+		inline void set_material_sets(std::vector<vk::DescriptorSet>&& sets) { material_sets_ = std::move(sets); }
+		inline const UniformBuffer<glm::vec3>& material_tint() const { return material_tint_; }
+		// inline void set_material_tint_buffer(UniformBuffer<glm::vec3>&& tint_buffer) { material_tint_ = std::move(tint_buffer); }
+		inline void set_material_tint(glm::vec3 tint) { material_tint_.set(tint); }
 
 		inline const std::vector<Geometry>& geometry() const { return geometry_; }
 		inline const std::vector<ResourceHandle<Texture>>& textures() const { return textures_; }
