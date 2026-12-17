@@ -7,6 +7,7 @@
 #include "gfx/renderer.hpp"
 #include "gfx/window.hpp"
 #include "core/log.hpp"
+#include <algorithm>
 
 using namespace fluffy_fox;
 
@@ -62,7 +63,6 @@ int main()
 	std::vector<ResourceHandle<Mesh>> shiba_meshes = gpu_assets.load_all_meshes("models/shiba.glb");
 
 	float angle = 0.0f;
-	std::chrono::steady_clock::time_point last = std::chrono::steady_clock::now();
 
 	gfx::Transform wolf_transform {
 		.position = {1, 0, 0},
@@ -79,14 +79,33 @@ int main()
 	renderer.set_clear_color({0.00, 0.75, 1.00});
 	// renderer.set_clear_color({0.00, 0.00, 0.00});
 
-	double elapsed = 0;
-	u64 count = 0;
+	const u64 stat_cooldown_us = 1000000;
+	const u64 target_fps = 360;
+	auto last_frame_time = std::chrono::high_resolution_clock::now();
+	u64 stat_elapsed = 0;
+	u64 stat_elapsed_curr = 0;
+	u64 frame_count = 0;
+	i64 delta_t_correction = 0;
+
 	while (!window.should_close())
 	{
 		window.poll_events();
 
-		std::chrono::steady_clock::time_point curr = std::chrono::steady_clock::now();
-		double delta_time = std::chrono::duration_cast<std::chrono::microseconds>(curr - last).count() / 1000000.0;
+		auto frame_start_time = std::chrono::high_resolution_clock::now();
+		u64 delta_us = std::chrono::duration_cast<std::chrono::microseconds>(frame_start_time - last_frame_time).count();
+		last_frame_time = frame_start_time;
+
+		stat_elapsed += delta_us;
+		stat_elapsed_curr += delta_us;
+		if (stat_elapsed >= stat_cooldown_us)
+		{
+			spdlog::info("fps: {:.2f}", (double)frame_count / ((double)stat_elapsed_curr / 1000000.0));
+			stat_elapsed -= stat_cooldown_us;
+			stat_elapsed_curr = 0;
+			frame_count = 0;
+		}
+
+		double delta_time = delta_us / 1000000.0;
 		angle += glm::radians(90.0f) * delta_time;
 
 		wolf_transform.rotation[0] = angle;
@@ -107,18 +126,16 @@ int main()
 
 		renderer.draw_frame();
 
-		last = curr;
+		frame_count++;
 
-		elapsed += delta_time;
-		count++;
-
-		if (elapsed >= 1.0)
-		{
-			std::cout << count << " fps\n";
-			elapsed = 0;
-			count = 0;
-		}
+		u64 target_delta_us = 1000000 / target_fps;
+		delta_t_correction += target_delta_us - delta_us;
+		delta_t_correction = std::clamp(delta_t_correction, -(i64)target_delta_us, (i64)target_delta_us);
+		u64 wait_us = (i64)(target_delta_us + delta_t_correction) < (i64)delta_us ? 0 : (target_delta_us - delta_us + delta_t_correction);
+		std::this_thread::sleep_for(std::chrono::microseconds(wait_us));
 	}
+
+	log::info("closing window.");
 
 	return 0;
 }
