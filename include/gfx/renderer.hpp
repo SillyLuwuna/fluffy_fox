@@ -29,6 +29,10 @@ namespace fluffy_fox::gfx
 
 	struct FrameData
 	{
+		vk::raii::Fence in_flight_fence;
+		vk::raii::Semaphore present_complete_semaphor;
+		Command command;
+
 		UniformBuffer<Camera> camera;
 		vk::DescriptorSet global_set;
 		std::vector<DrawCmd> draws;
@@ -57,10 +61,7 @@ namespace fluffy_fox::gfx
 
 		std::vector<FrameData> frames_;
 
-		std::vector<Command> commands_;
-		std::vector<vk::raii::Semaphore> present_complete_semaphores_;
 		std::vector<vk::raii::Semaphore> render_finished_semaphores_;
-		std::vector<vk::raii::Fence> in_flight_fences_;
 
 		Camera camera_; // what the user last set -> TODO should be in it's own struct
 		std::vector<DrawCmd> pending_draws_;

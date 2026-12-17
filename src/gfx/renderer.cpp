@@ -7,7 +7,6 @@ using namespace fluffy_fox::gfx;
 
 // TODO device is singleton but instance isn't!? wrong.
 Renderer::Renderer(
-	// Window&& window,
 	Window& window,
 	const std::string& app_name,
 	Instance::Version version,
@@ -25,10 +24,7 @@ Renderer::Renderer(
 	global_allocator_(device_, pipeline_.global_set_layout(), pipeline_.global_bindings(), max_frames_in_flight),
 	material_allocator_(device_, pipeline_.material_set_layout(), pipeline_.material_bindings()),
 	frames_(create_frames(max_frames_in_flight)),
-	commands_(create_commands(device_, max_frames_in_flight)),
-	present_complete_semaphores_(create_present_complete_semaphores(device_, max_frames_in_flight)),
 	render_finished_semaphores_(create_render_finished_semaphores(device_, swapchain_.images().size())),
-	in_flight_fences_(create_in_flight_fences(device_, max_frames_in_flight)),
 	clear_color_(0, 0, 0),
 	framebuffer_resized_(false)
 {
@@ -53,9 +49,16 @@ std::vector<FrameData> Renderer::create_frames(u8 count)
 	std::vector<FrameData> frames;
 	frames.reserve(count);
 
+	vk::FenceCreateInfo fence_info {
+		.flags = vk::FenceCreateFlagBits::eSignaled
+	};
+
 	for (u8 i = 0; i < count; i++)
 	{
 		FrameData frame {
+			.in_flight_fence = vk::raii::Fence(device_.logical(), fence_info),
+			.present_complete_semaphor = vk::raii::Semaphore(device_.logical(), vk::SemaphoreCreateInfo()),
+			.command = Command(device_, device_.graphics_command_pool()),
 			.camera = UniformBuffer<Camera>(device_),
 			.global_set = global_allocator_.allocate(),
 			.draws = {}
@@ -71,34 +74,6 @@ std::vector<FrameData> Renderer::create_frames(u8 count)
 	return frames;
 }
 
-std::vector<Command> Renderer::create_commands(const Device& device, u8 max_frames_in_flight) const
-{
-	std::vector<Command> commands;
-	commands.reserve(max_frames_in_flight);
-
-	for (i8 i = 0; i < max_frames_in_flight; i++)
-	{
-		commands.emplace_back(device, device.graphics_command_pool());
-	}
-
-	if (commands.empty()) log::fatal("Renderer: could not create commands.");
-
-	return commands;
-}
-
-std::vector<vk::raii::Semaphore> Renderer::create_present_complete_semaphores(const Device& device, u8 max_frames_in_flight)
-{
-	std::vector<vk::raii::Semaphore> semaphores;
-	semaphores.reserve(max_frames_in_flight);
-
-	for (u64 i = 0; i < max_frames_in_flight; i++)
-	{
-		semaphores.emplace_back(device.logical(), vk::SemaphoreCreateInfo());
-	}
-
-	return semaphores;
-}
-
 std::vector<vk::raii::Semaphore> Renderer::create_render_finished_semaphores(const Device& device, u64 swapchain_image_count)
 {
 	std::vector<vk::raii::Semaphore> semaphores;
@@ -110,23 +85,6 @@ std::vector<vk::raii::Semaphore> Renderer::create_render_finished_semaphores(con
 	}
 
 	return semaphores;
-}
-
-std::vector<vk::raii::Fence> Renderer::create_in_flight_fences(const Device& device, u8 max_frames_in_flight)
-{
-	std::vector<vk::raii::Fence> fences;
-	fences.reserve(max_frames_in_flight);
-
-	vk::FenceCreateInfo fence_info {
-		.flags = vk::FenceCreateFlagBits::eSignaled
-	};
-
-	for (u64 i = 0; i < max_frames_in_flight; i++)
-	{
-		fences.emplace_back(device.logical(), fence_info);
-	}
-
-	return fences;
 }
 
 Renderer::~Renderer()
@@ -148,7 +106,9 @@ void Renderer::recreate_swapchain()
 void Renderer::record_command_buffer(u64 image_index)
 {
 	// TODO cleanup
-	Command& command = commands_[curr_frame_];
+	FrameData& frame = frames_[curr_frame_];
+	Command& command = frame.command;
+
 	vk::raii::CommandBuffer& cmd_bfr = command.command_buffer();
 	command.begin();
 
@@ -243,8 +203,6 @@ void Renderer::record_command_buffer(u64 image_index)
 	cmd_bfr.setViewport(0, viewport);
 	cmd_bfr.setScissor(0, scissor);
 
-	const FrameData& frame = frames_[curr_frame_];
-
 	cmd_bfr.bindDescriptorSets( // PERF no need to bind this a second time if nothing changed
 		vk::PipelineBindPoint::eGraphics,
 		pipeline_.layout(),
@@ -281,7 +239,6 @@ void Renderer::record_command_buffer(u64 image_index)
 	}
 
 	command.command_buffer().endRendering();
-
 
 	command.transition_image_layout(
 		swapchain_.images()[image_index],
@@ -371,8 +328,10 @@ void Renderer::draw(const ResourceHandle<Mesh>& mesh, const Transform& transform
 void Renderer::draw_frame()
 {
 	// NOTE: when early returning, frame doesn't get incremented.
+	FrameData& frame = frames_[curr_frame_];
+
 	auto fence_result = device_.logical().waitForFences(
-		*in_flight_fences_[curr_frame_],
+		*frame.in_flight_fence,
 		true,
 		std::numeric_limits<u64>::max()
 	);
@@ -381,7 +340,6 @@ void Renderer::draw_frame()
 		log::warn("Renderer: error while waiting for fence.");
 		return;
 	}
-	FrameData& frame = frames_[curr_frame_];
 
 	frame.draws = std::move(pending_draws_);
 	pending_draws_.clear();
@@ -389,7 +347,8 @@ void Renderer::draw_frame()
 
 	auto [result, image_index] = swapchain_.swapchain().acquireNextImage(
 		std::numeric_limits<u64>::max(),
-		present_complete_semaphores_[curr_frame_],
+		// present_complete_semaphores_[curr_frame_],
+		frame.present_complete_semaphor,
 		nullptr
 	);
 	if (result == vk::Result::eErrorOutOfDateKHR)
@@ -405,23 +364,23 @@ void Renderer::draw_frame()
 		return;
 	}
 
-	device_.logical().resetFences(*in_flight_fences_[curr_frame_]);
+	device_.logical().resetFences(*frame.in_flight_fence);
 
-	commands_[curr_frame_].command_buffer().reset();
+	frame.command.command_buffer().reset();
 	record_command_buffer(image_index);
 
 	vk::PipelineStageFlags wait_destination_stage_mask(vk::PipelineStageFlagBits::eColorAttachmentOutput);
 	const vk::SubmitInfo submit_info {
 		.waitSemaphoreCount = 1,
-		.pWaitSemaphores = &*present_complete_semaphores_[curr_frame_],
+		.pWaitSemaphores = &*frame.present_complete_semaphor,
 		.pWaitDstStageMask = &wait_destination_stage_mask,
 		.commandBufferCount = 1,
-		.pCommandBuffers = &*commands_[curr_frame_].command_buffer(),
+		.pCommandBuffers = &*frame.command.command_buffer(),
 		.signalSemaphoreCount = 1,
 		.pSignalSemaphores = &*render_finished_semaphores_[image_index]
 	};
 
-	device_.graphics().submit(submit_info, *in_flight_fences_[curr_frame_]);
+	device_.graphics().submit(submit_info, *frame.in_flight_fence);
 
 	const vk::PresentInfoKHR present_info_khr {
 		.waitSemaphoreCount = 1,
