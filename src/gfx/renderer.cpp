@@ -284,9 +284,11 @@ void Renderer::set_clear_color(const glm::vec3& color)
 	clear_color_ = color;
 }
 
-void Renderer::set_camera(const glm::mat4& view, const glm::mat4& proj)
+void Renderer::set_camera(const Camera& camera)
 {
-	camera_ = { view, proj };
+	camera_ = camera;
+	float new_aspect_ratio = (float)swapchain_.extent().width / (float)swapchain_.extent().height;
+	camera_.proj[0][0] = std::abs(camera.proj[1][1]) / new_aspect_ratio;
 }
 
 void Renderer::prepare_materials(Mesh& mesh)

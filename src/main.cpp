@@ -86,11 +86,6 @@ int main()
 		.scale = {1.0, 1.0, 1.0}
 	};
 
-	glm::mat4 view = glm::lookAt(glm::vec3(2.0f, 2.0f, 2.0f), glm::vec3(0.0f, 0.0f, 0.0f), glm::vec3(0.0f, 0.0f, 1.0f));
-	// glm::mat4 proj = glm::perspective(glm::radians(45.0f), static_cast<float>(swapchain->extent().width) / static_cast<float>(swapchain->extent().height), 0.1f, 10.0f);
-	// glm::mat4 proj = glm::perspective(glm::radians(45.0f), (float)(2560.0 / 1440.0), 0.1f, 10.0f);
-	glm::mat4 proj = glm::perspective(glm::radians(45.0f), (float)(16.0 / 9.0), 0.1f, 10.0f);
-
 	renderer.set_clear_color({0.00, 0.75, 1.00});
 	// renderer.set_clear_color({0.00, 0.00, 0.00});
 
@@ -109,9 +104,7 @@ int main()
 		wolf_transform.rotation[2] = angle;
 		shiba_transform.rotation[2] = -angle;
 
-		// renderer.set_camera(gfx::Camera::perspective(90, {0, 0, 5}, {0, 0, 0})); // TODO this call
-
-		renderer.set_camera(view, proj);
+		renderer.set_camera(gfx::Camera::perspective({2, 2, 2}, {0, 0, 0}, 45));
 
 		renderer.draw(wolf_mesh, wolf_transform, { .tint = {1, 0, 0} });
 		renderer.draw(shiba_mesh_0, shiba_transform);

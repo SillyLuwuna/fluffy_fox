@@ -1,6 +1,7 @@
 #pragma once
 
 #include <glm/glm.hpp>
+#include <glm/ext.hpp>
 
 namespace fluffy_fox::gfx
 {
@@ -8,5 +9,20 @@ namespace fluffy_fox::gfx
 	{
 		glm::mat4 view;
 		glm::mat4 proj;
+
+		constexpr static Camera perspective(glm::vec3 pos, glm::vec3 look_at, float fov)
+		{
+			static const glm::vec3 up = {0.0f, 0.0f, 1.0f};
+			static const float aspect_ratio = 16.0 / 9.0;
+			static const float near_plane = 0.1f;
+			static const float far_plane = 10.0f;
+
+			Camera camera;
+
+			camera.view = glm::lookAt(pos, look_at, up);
+			camera.proj = glm::perspective(glm::radians(fov), aspect_ratio, near_plane, far_plane);
+
+			return camera;
+		}
 	};
 }
