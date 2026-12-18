@@ -62,7 +62,7 @@ namespace fluffy_fox::gfx
 			memcpy(mapped_memory_, &obj, sizeof(T));
 		}
 
-		inline T get()
+		inline T get() const
 		{
 			T obj;
 			memcpy(&obj, mapped_memory_, sizeof(T));

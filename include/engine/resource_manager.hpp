@@ -105,7 +105,7 @@ namespace fluffy_fox
 	ResourceHandle<T> ResourceManager::load(const std::string& path, const typename T::Params& params)
 	{
 		ResourceManager& instance = ResourceManager::instance();
-		const std::string resource_id = path + params.key();
+		const std::string resource_id = Resource::id(path, Resource::param_key(path, params));
 
 		static_assert(std::is_base_of<Resource, T>::value, "T must derive from Resource");
 
@@ -127,6 +127,7 @@ namespace fluffy_fox
 		type_resources[resource_id].resource = resource;
 		type_resources[resource_id].ref_count = 1;
 
+		log::info("loading new model: " + resource_id + ".");
 		return ResourceHandle<T>(resource_id, &instance);
 	}
 

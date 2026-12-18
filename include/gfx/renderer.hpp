@@ -2,6 +2,7 @@
 
 #include "gfx/camera.hpp"
 #include "gfx/descriptor_allocator.hpp"
+#include "gfx/resources/material.hpp"
 #include "gfx/resources/mesh.hpp"
 #include "gfx/transform.hpp"
 #include "gfx/uniform_buffer.hpp"
@@ -10,6 +11,7 @@
 #include "gfx/instance.hpp"
 #include "gfx/pipeline.hpp"
 #include "gfx/swapchain.hpp"
+#include "gfx/resources/model.hpp"
 #define VULKAN_HPP_NO_STRUCT_CONSTRUCTORS
 #include <vulkan/vulkan_raii.hpp>
 
@@ -24,6 +26,7 @@ namespace fluffy_fox::gfx
 	struct DrawCmd
 	{
 		ResourceHandle<Mesh> mesh;
+		std::shared_ptr<Material> material;
 		glm::mat4 model;
 	};
 
@@ -40,13 +43,13 @@ namespace fluffy_fox::gfx
 
 	struct DrawOpts
 	{
-		glm::vec3 tint = {0, 0, 0};
+		// glm::vec3 tint = {0, 0, 0};
 	};
 
 	class Renderer
 	{
 	private:
-		u8 max_frames_in_flight_;
+		u8 frames_in_flight_;
 		u8 curr_frame_;
 
 		Window& window_;
@@ -92,18 +95,30 @@ namespace fluffy_fox::gfx
 			Window& window,
 			const std::string& app_name,
 			Instance::Version version,
-			u8 max_frames_in_flight,
+			u8 frames_in_flight,
 			bool enable_validation_layers = false
 		);
 		~Renderer();
 
 		static Instance::Version make_version(u32 major, u32 minor, u32 patch);
 
-		constexpr const Device& device() const { return device_; }
+		inline const Device& device() const { return device_; }
+		inline DescriptorAllocator& material_allocator() { return material_allocator_; }
+		inline u8 frame() const { return curr_frame_; }
+		inline u8 frames_in_flight() const { return frames_in_flight_; }
 
 		void set_clear_color(const glm::vec3& color);
 		void set_camera(const Camera& camera);
-		void draw(const ResourceHandle<Mesh>& mesh, const Transform& transform, const DrawOpts& draw_options = {});
+		void draw(
+			const ResourceHandle<Mesh> mesh,
+			const std::shared_ptr<Material> material,
+			const Transform& transform,
+			const DrawOpts& draw_options = {}
+		);
+		void draw(
+			const Model& model,
+			const Transform& transform
+		);
 		void draw_frame();
 	};
 }

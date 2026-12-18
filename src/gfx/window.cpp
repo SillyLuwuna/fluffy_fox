@@ -11,7 +11,7 @@ Window::Window(const std::string& name, i32 width, i32 height) :
 	window_(nullptr),
 	waiting_for_focus_(false)
 {
-	// glfwInitHint(GLFW_PLATFORM, GLFW_PLATFORM_X11); // FIXME remove this line
+	glfwInitHint(GLFW_PLATFORM, GLFW_PLATFORM_X11); // FIXME remove this line, for renderdoc
 	if (!glfwInit())
 	{
 		log::fatal("could not initialize glfw");

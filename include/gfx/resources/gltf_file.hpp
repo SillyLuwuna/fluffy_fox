@@ -1,6 +1,5 @@
 #pragma once
 
-#include <iostream>
 #define VULKAN_HPP_NO_STRUCT_CONSTRUCTORS
 #include <vulkan/vulkan_raii.hpp>
 #include <tiny_gltf_v3.h>
@@ -10,7 +9,7 @@ using namespace fluff::types;
 
 #include "engine/resource.hpp"
 
-namespace fluffy_fox
+namespace fluffy_fox::gfx
 {
 
 class GltfFile : public Resource
@@ -161,9 +160,9 @@ public:
 	using Params = NoParams;
 
 	explicit GltfFile(const std::string& id, const Params&);
-	~GltfFile() override;
+	~GltfFile() override { unload(); }
 
-	inline const tinygltf3::Model& model() const { return model_; }
+	inline const tg3_model& get_model() const { return *model_.get(); }
 
 	static i32 find_attribute(const tg3_primitive& primitive, const char* name);
 
@@ -191,7 +190,10 @@ public:
 		return true;
 	}
 
-	u64 mesh_count();
+	bool get_primitive(u32 mesh_idx, u32 primitive_idx, tg3_primitive& primitive_out);
+
+	u32 mesh_count();
+	u32 primitive_count(u32 mesh_idx);
 };
 
 }

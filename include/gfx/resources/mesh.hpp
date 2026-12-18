@@ -1,9 +1,10 @@
 #pragma once
 
-#include "gfx/resources/geometry.hpp"
-#include "gfx/resources/texture.hpp"
-#include "gfx/uniform_buffer.hpp"
+#include "engine/resource_handle.hpp"
+#include "gfx/gpu_buffer.hpp"
 #include "gfx/vertex.hpp"
+#include "gfx/device.hpp"
+#include "gfx/resources/gltf_file.hpp"
 #define VULKAN_HPP_NO_STRUCT_CONSTRUCTORS
 #include <vulkan/vulkan_raii.hpp>
 #include <tiny_gltf_v3.h>
@@ -14,36 +15,59 @@ using namespace fluff::types;
 
 #include "engine/resource.hpp"
 
-namespace fluffy_fox
+namespace fluffy_fox::gfx
 {
-	// FIXME
-	// target topology (each primitive should be a draw call):
-	// Mesh
-	// |-- VertexBuffer (shared)
-	// |-- IndexBuffer (shared)
-	// |-- Primitives[]
-	//     |-- indexOffset
-	//     |-- indexCount
-	//     |-- Material* -> Material
-	//                      |-- Shader/Pipeline (?)
-	//                      |-- Textures
-	//                      |-- Parameters (albedo, normal, ...)
+	using namespace fluffy_fox::gfx;
 
 	class Mesh : public Resource
 	{
+
 	private:
 		const Device& device_;
-		std::string gltf_file_path_;
 		ResourceHandle<GltfFile> gltf_file_;
 		u32 mesh_idx_;
-		std::vector<Geometry> geometry_;
-		std::vector<ResourceHandle<Texture>> textures_;
-		std::vector<GpuBuffer> vertex_buffers_;
+		u32 primitive_idx_;
 
-		std::vector<vk::DescriptorSet> material_sets_; // handles to gpu memory with references the primitive's texture
-		UniformBuffer<glm::vec3> material_tint_;
-	
-		std::vector<Vertex> get_vertex_data(const Geometry& geometry, const Texture& texture);
+		u32 index_count_;
+		GpuBuffer vertex_buffer_;
+		GpuBuffer index_buffer_;
+
+		static bool read_vertices(
+			GltfFile& gltf_file,
+			const tg3_primitive& primitive,
+			std::vector<glm::vec3>& vertices,
+			std::vector<u32>& indices
+		);
+
+		static bool add_vertices(
+			GltfFile& gltf_file,
+			const tg3_primitive& primitive,
+			const std::vector<f32>& positions,
+			std::vector<glm::vec3>& vertices,
+			std::vector<u32>& indices
+		);
+
+		static bool read_indices(
+			GltfFile& gltf_file,
+			const tg3_primitive& primitive,
+			std::vector<u32>& indices
+		);
+
+		std::vector<Vertex> get_vertex_data(
+			const std::vector<glm::vec3>& vertices,
+			const std::vector<glm::vec2>& uvs
+		);
+
+		static bool read_uvs(
+			GltfFile& gltf_file,
+			const tg3_primitive& primitive,
+			std::vector<glm::vec2>& out_uvs
+		);
+
+		static bool add_uvs(
+			const std::vector<f32>& uv_data,
+			std::vector<glm::vec2>& out_uvs
+		);
 
 	protected:
 		bool do_load() override;
@@ -54,8 +78,9 @@ namespace fluffy_fox
 		{
 			const Device& device;
 			u32 mesh_idx;
+			u32 primitive_idx;
 
-			std::string key() const { return "#mesh" + std::to_string(mesh_idx); }
+			std::string key() const { return "#mesh" + std::to_string(mesh_idx) + "#primitive" + std::to_string(primitive_idx); }
 		};
 
 		explicit Mesh(
@@ -63,16 +88,11 @@ namespace fluffy_fox
 			const Params& params
 		);
 
-		~Mesh() override;
+		~Mesh() override { unload(); }
 
-		inline const std::vector<vk::DescriptorSet>& material_sets() const { return material_sets_; }
-		inline void set_material_sets(std::vector<vk::DescriptorSet>&& sets) { material_sets_ = std::move(sets); }
-		inline const UniformBuffer<glm::vec3>& material_tint() const { return material_tint_; }
-		inline void set_material_tint(glm::vec3 tint) { material_tint_.set(tint); }
-
-		inline const std::vector<Geometry>& geometry() const { return geometry_; }
-		inline const std::vector<ResourceHandle<Texture>>& textures() const { return textures_; }
-		inline const std::vector<GpuBuffer>& vertex_buffers() const { return vertex_buffers_; }
+		inline const GpuBuffer& vertex_buffer() const { return vertex_buffer_; }
+		inline const GpuBuffer& index_buffer() const { return index_buffer_; }
+		inline u32 index_count() const { return index_count_; }
 	};
 }
 

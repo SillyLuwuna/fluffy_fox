@@ -1,83 +1,36 @@
 #include "gfx/resources/texture.hpp"
+#include "gfx/gpu.hpp"
 #include <cmath>
 
-using namespace fluffy_fox;
+using namespace fluffy_fox::gfx;
 
-Texture::Texture(const std::string& id, const Params& params) :
-	Resource(id),
+Texture::Texture(const std::string& gltf_file_path, const Params& params) :
+	Resource(gltf_file_path, params),
 	device_(params.device),
-	base_dir_(params.base_dir),
-	gltf_file_(std::move(params.gltf_file)),
+	gltf_file_(nullptr),
 	mesh_idx_(params.mesh_idx),
 	primitive_idx_(params.primitive_idx),
 	gpu_image_(GpuImage::empty()),
 	sampler_(nullptr)
 { }
 
-Texture::~Texture()
-{
-	unload();
-}
-
 bool Texture::do_load()
 {
-	const tg3_model& model = *(*gltf_file_).model().get();
-	if (mesh_idx_ >= model.meshes_count) return false;
+	gltf_file_ = ResourceManager::instance().load<GltfFile>(path());
+	if (!gltf_file_) return false;
 
-	const tg3_mesh& mesh = model.meshes[mesh_idx_];
-	if (primitive_idx_>= mesh.primitives_count) return false;
+	tg3_primitive primitive;
+	gltf_file_->get_primitive(mesh_idx_, primitive_idx_, primitive);
 
-	const tg3_primitive& primitive = mesh.primitives[primitive_idx_];
+	const tg3_image* gltf_image = get_texture_image(gltf_file_->get_model(), primitive);
+	if (gltf_image == nullptr) return false;
 
-	const tg3_image* image = get_texture_image(model, primitive);
-	if (image == nullptr) return false;
+	Image image;
+	if (!decode_image(gltf_file_->get_model(), *gltf_image, image)) return false;
 
-	if (!decode_image(model, *image, image_)) return false;
-
-	mip_levels_ = get_mip_levels(image_.width, image_.height);
-	if (!load_uvs(*gltf_file_, primitive, uvs_)) return false;
-	gpu_image_ = Gpu::upload_image(device_, image_, mip_levels_);
+	u32 mip_levels = get_mip_levels(image.width, image.height);
+	gpu_image_ = Gpu::upload_image(device_, image, mip_levels);
 	sampler_ = create_sampler(device_);
-
-	return true;
-}
-
-bool Texture::load_uvs(
-	GltfFile& gltf_file,
-	const tg3_primitive& primitive,
-	std::vector<glm::vec2>& out_uvs
-)
-{
-	i32 uv_accessor = gltf_file.find_attribute(primitive, "TEXCOORD_0");
-	if (uv_accessor < 0) return false;
-
-	std::vector<f32> uv_data;
-	i32 num_components = 0;
-
-	if (!gltf_file.read_accessor<f32>(uv_accessor, uv_data, num_components) ||
-		num_components != 2
-	) return false;
-
-	if (!add_uvs(uv_data, out_uvs)) return false;
-
-	return true;
-}
-
-bool Texture::add_uvs(
-	const std::vector<f32>& uv_data,
-	std::vector<glm::vec2>& out_uvs
-)
-{
-	const u64 uv_count = uv_data.size() / 2;
-	out_uvs.reserve(uv_count);
-
-	for (u64 i = 0; i < uv_count; i++)
-	{
-		glm::vec2 uv;
-		memcpy(&uv, &uv_data[i * 2], 2 * sizeof(f32));
-
-		out_uvs.push_back(uv);
-	}
 
 	return true;
 }
@@ -117,7 +70,6 @@ void Texture::do_unload()
 	if (!is_loaded()) return;
 
 	gltf_file_ = nullptr;
-	image_ = nullptr;
 	sampler_ = nullptr;
 }
 
@@ -134,6 +86,15 @@ const tg3_image* Texture::get_texture_image(const tg3_model& model, const tg3_pr
 	if (image_index < 0) return nullptr;
 
 	return &model.images[image_index];
+}
+
+std::string Texture::get_base_dir()
+{
+	const std::string& file_path = path();
+
+	size_t pos = file_path.find_last_of("/\\"); // "/" for linux and "\" for windows
+	if (pos == std::string::npos) return "";
+	return file_path.substr(0, pos);
 }
 
 bool Texture::decode_image(const tg3_model& model, const tg3_image& image, Image& out_image)
@@ -156,7 +117,7 @@ bool Texture::decode_image(const tg3_model& model, const tg3_image& image, Image
 	}
 	else if (image.uri.len > 0 && !tg3_is_data_uri(image.uri.data, image.uri.len))
 	{
-		std::string path = base_dir_ + "/" + std::string(image.uri.data, image.uri.len);
+		std::string path = get_base_dir() + "/" + std::string(image.uri.data, image.uri.len);
 		FILE* file = fopen(path.c_str(), "rb");
 		if (!file) return false;
 		fseek(file, 0, SEEK_END);

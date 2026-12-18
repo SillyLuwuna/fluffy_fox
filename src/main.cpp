@@ -40,7 +40,7 @@ int main()
 {
 	setup_logger();
 
-	const u8 max_frames_in_flight = 2;
+	const u8 frames_in_flight = 2;
 #ifdef DEBUG
 	constexpr const bool validation_layers = true;
 #else
@@ -52,15 +52,15 @@ int main()
 	gfx::Renderer renderer(
 		window,
 		"demo",
-		Renderer::make_version(0, 1, 0),
-		max_frames_in_flight,
+		gfx::Renderer::make_version(0, 1, 0),
+		frames_in_flight,
 		validation_layers
 	);
 
-	GpuAssets gpu_assets(renderer);
+	gfx::GpuAssets loader(renderer);
 
-	std::vector<ResourceHandle<Mesh>> wolf_meshes = gpu_assets.load_all_meshes("models/source/kiu_1015162433_texture.glb");
-	std::vector<ResourceHandle<Mesh>> shiba_meshes = gpu_assets.load_all_meshes("models/shiba.glb");
+	gfx::Model wolf = loader.load_model("models/source/kiu_1015162433_texture.glb");
+	gfx::Model shiba = loader.load_model("models/shiba.glb");
 
 	float angle = 0.0f;
 
@@ -80,7 +80,7 @@ int main()
 	// renderer.set_clear_color({0.00, 0.00, 0.00});
 
 	const u64 stat_cooldown_us = 1000000;
-	const u64 target_fps = 360;
+	const u64 target_fps = 15000;
 	auto last_frame_time = std::chrono::high_resolution_clock::now();
 	u64 stat_elapsed = 0;
 	u64 stat_elapsed_curr = 0;
@@ -115,14 +115,10 @@ int main()
 
 		renderer.set_camera(gfx::Camera::perspective({2, 2, 2}, {0, 0, 0}, 45));
 
-		for (ResourceHandle<Mesh>& wolf_mesh : wolf_meshes)
-		{
-			renderer.draw(wolf_mesh, wolf_transform, { .tint = {1, 0, 0} });
-		}
-		for (ResourceHandle<Mesh>& shiba_mesh : shiba_meshes)
-		{
-			renderer.draw(shiba_mesh, shiba_transform, { .tint = {0, 1, 0} });
-		}
+		wolf.set_tint({1, 0, 0});
+		shiba.set_tint({0, 1, 0});
+		renderer.draw(wolf, wolf_transform);
+		renderer.draw(shiba, shiba_transform);
 
 		renderer.draw_frame();
 
@@ -135,6 +131,7 @@ int main()
 		std::this_thread::sleep_for(std::chrono::microseconds(wait_us));
 	}
 
+	renderer.device().logical().waitIdle();
 	log::info("closing window.");
 
 	return 0;

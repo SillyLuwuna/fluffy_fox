@@ -10,10 +10,10 @@ Renderer::Renderer(
 	Window& window,
 	const std::string& app_name,
 	Instance::Version version,
-	u8 max_frames_in_flight,
+	u8 frames_in_flight,
 	bool enable_validation_layers
 ) :
-	max_frames_in_flight_(max_frames_in_flight),
+	frames_in_flight_(frames_in_flight),
 	curr_frame_(0),
 	window_(window),
 	instance_(app_name, version, enable_validation_layers),
@@ -21,9 +21,9 @@ Renderer::Renderer(
 	device_(instance_, surface_),
 	swapchain_(device_, window_, surface_),
 	pipeline_(create_pipeline(device_, swapchain_)),
-	global_allocator_(device_, pipeline_.global_set_layout(), pipeline_.global_bindings(), max_frames_in_flight),
+	global_allocator_(device_, pipeline_.global_set_layout(), pipeline_.global_bindings(), frames_in_flight),
 	material_allocator_(device_, pipeline_.material_set_layout(), pipeline_.material_bindings()),
-	frames_(create_frames(max_frames_in_flight)),
+	frames_(create_frames(frames_in_flight)),
 	render_finished_semaphores_(create_render_finished_semaphores(device_, swapchain_.images().size())),
 	clear_color_(0, 0, 0),
 	framebuffer_resized_(false)
@@ -214,6 +214,7 @@ void Renderer::record_command_buffer(u64 image_index)
 	for (const DrawCmd& draw : frame.draws)
 	{
 		const Mesh& mesh = *draw.mesh;
+		const Material& material = *draw.material;
 
 		cmd_bfr.pushConstants<glm::mat4>(
 			pipeline_.layout(),
@@ -222,20 +223,17 @@ void Renderer::record_command_buffer(u64 image_index)
 			draw.model
 		);
 
-		for (u64 i = 0; i < mesh.geometry().size(); i++)
-		{
-			cmd_bfr.bindDescriptorSets(
-				vk::PipelineBindPoint::eGraphics,
-				pipeline_.layout(),
-				1, // set 1
-				mesh.material_sets()[i],
-				nullptr
-			);
+		cmd_bfr.bindDescriptorSets(
+			vk::PipelineBindPoint::eGraphics,
+			pipeline_.layout(),
+			1, // set 1
+			material.descriptor_set(curr_frame_),
+			nullptr
+		);
 
-			cmd_bfr.bindVertexBuffers(0, *mesh.vertex_buffers()[i].buffer, {0});
-			cmd_bfr.bindIndexBuffer(mesh.geometry()[i].index_buffer(), 0, vk::IndexTypeValue<u32>::value);
-			cmd_bfr.drawIndexed(mesh.geometry()[i].index_count(), 1, 0, 0, 0);
-		}
+		cmd_bfr.bindVertexBuffers(0, *mesh.vertex_buffer().buffer, {0});
+		cmd_bfr.bindIndexBuffer(*mesh.index_buffer().buffer, 0, vk::IndexTypeValue<u32>::value);
+		cmd_bfr.drawIndexed(mesh.index_count(), 1, 0, 0, 0);
 	}
 
 	command.command_buffer().endRendering();
@@ -291,40 +289,32 @@ void Renderer::set_camera(const Camera& camera)
 	camera_.proj[0][0] = std::abs(camera.proj[1][1]) / new_aspect_ratio;
 }
 
-void Renderer::prepare_materials(Mesh& mesh)
+void Renderer::draw(
+	const ResourceHandle<Mesh> mesh,
+	const std::shared_ptr<Material> material,
+	const Transform& transform,
+	const DrawOpts& /* draw_options */
+)
 {
-	if (!mesh.material_sets().empty()) return;
-
-	std::vector<vk::DescriptorSet> sets;
-	sets.reserve(mesh.textures().size());
-
-	for (const ResourceHandle<Texture>& texture : mesh.textures())
-	{
-		vk::DescriptorSet set = material_allocator_.allocate();
-
-		DescriptorWriter()
-			.write(0, *texture)
-			.write(1, mesh.material_tint())
-			.update(device_, set);
-
-		sets.push_back(set);
-	}
-
-	mesh.set_material_sets(std::move(sets));
-}
-
-void Renderer::draw(const ResourceHandle<Mesh>& mesh, const Transform& transform, const DrawOpts& draw_options)
-{
-	prepare_materials(*mesh);
-
-	mesh->set_material_tint(draw_options.tint);
-
 	DrawCmd draw_cmd {
-		.mesh = mesh,
+		.mesh = std::move(mesh),
+		.material = std::move(material),
 		.model = transform.matrix()
 	};
 
 	pending_draws_.emplace_back(std::move(draw_cmd));
+}
+
+void Renderer::draw(
+	const Model& model,
+	const Transform& transform
+)
+{
+	const auto& model_draw_data = model.draw_data();
+	for (const auto& model_draw : model_draw_data)
+	{
+		draw(model_draw.first, model_draw.second, transform);
+	}
 }
 
 void Renderer::draw_frame()
@@ -405,5 +395,5 @@ void Renderer::draw_frame()
 		return;
 	}
 
-	curr_frame_ = (curr_frame_ + 1) % max_frames_in_flight_;
+	curr_frame_ = (curr_frame_ + 1) % frames_in_flight_;
 }

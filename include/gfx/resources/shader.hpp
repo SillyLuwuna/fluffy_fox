@@ -8,9 +8,7 @@
 #include "engine/resource.hpp"
 #include "gfx/device.hpp"
 
-using namespace fluffy_fox::gfx;
-
-namespace fluffy_fox
+namespace fluffy_fox::gfx
 {
 	class Shader : public Resource
 	{
@@ -51,7 +49,7 @@ namespace fluffy_fox
 		};
 
 		explicit Shader(const std::string& id, const Params& params);
-		~Shader() override;
+		~Shader() override { unload(); }
 
 		const vk::raii::ShaderModule& get_shader_module() const;
 		vk::ShaderStageFlagBits get_stage() const;

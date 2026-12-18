@@ -3,7 +3,7 @@
 #include "gfx/gpu_buffer.hpp"
 #include "gfx/gpu_image.hpp"
 #include "gfx/device.hpp"
-#include "gfx/image.hpp"
+#include "gfx/resources/image.hpp"
 #include "gfx/single_time_command.hpp"
 #include "gfx/vulkan_image.hpp"
 #include <iostream>

@@ -2,88 +2,153 @@
 #include "gfx/gpu.hpp"
 #include "core/log.hpp"
 
-#include <iostream>
-
-using namespace fluffy_fox;
+using namespace fluffy_fox::gfx;
 
 Mesh::Mesh(
 	const std::string& gltf_file_path,
 	const Params& params
 ) :
-	Resource(gltf_file_path),
+	Resource(gltf_file_path, params),
 	device_(params.device),
-	gltf_file_path_(gltf_file_path),
 	gltf_file_(nullptr),
 	mesh_idx_(params.mesh_idx),
-	material_tint_(params.device)
-{
-	material_tint_.set({0, 0, 0});
-}
-
-Mesh::~Mesh()
-{
-	unload();
-}
+	primitive_idx_(params.primitive_idx),
+	vertex_buffer_(GpuBuffer::empty()),
+	index_buffer_(GpuBuffer::empty())
+{ }
 
 bool Mesh::do_load()
 {
-	log::info(gltf_file_path_);
-	gltf_file_ = ResourceManager::instance().load<GltfFile>(gltf_file_path_);
+	gltf_file_ = ResourceManager::instance().load<GltfFile>(path());
 	if (!gltf_file_) return false;
 
-	const tg3_model& model = *(*gltf_file_).model().get();
+	tg3_primitive primitive;
+	gltf_file_->get_primitive(mesh_idx_, primitive_idx_, primitive);
 
-	if (model.meshes_count <= 0) return false;
-
-	const tg3_mesh& mesh = model.meshes[mesh_idx_];
-	geometry_.reserve(mesh.primitives_count);
-	textures_.reserve(mesh.primitives_count);
-
-	for (u32 primitive_idx = 0; primitive_idx < mesh.primitives_count; primitive_idx++)
+	if (primitive.mode != TG3_MODE_TRIANGLES && primitive.mode != -1)
 	{
-		const tg3_primitive& mesh_primitive = mesh.primitives[primitive_idx];
+		log::fatal("Mesh: unknown mode");
+	}
 
-		Geometry geometry(device_, *gltf_file_, mesh_primitive);
-		if (!geometry.is_valid()) return false;
+	std::vector<glm::vec3> vertices;
+	std::vector<u32> indices;
+	std::vector<glm::vec2> uvs;
 
+	if (!read_vertices(*gltf_file_, primitive, vertices, indices)) return false;
+	if (!read_uvs(*gltf_file_, primitive, uvs)) return false;
 
-		// const std::string idx = get_id() + "#texture/" + std::to_string(primitive_idx);
-		const std::string base_dir = "models"; // FIXME constant
-		ResourceHandle<Texture> texture = ResourceManager::instance().load<Texture>(get_id(), {
-			.device = device_,
-			.base_dir = base_dir,
-			.gltf_file = gltf_file_,
-			.mesh_idx = mesh_idx_,
-			.primitive_idx = primitive_idx
+	std::vector<Vertex> vertex_data = get_vertex_data(vertices, uvs);
+
+	index_count_ = indices.size();
+	vertex_buffer_ = Gpu::upload(device_, vertex_data, vk::BufferUsageFlagBits::eVertexBuffer);
+	index_buffer_ = Gpu::upload(device_, indices, vk::BufferUsageFlagBits::eIndexBuffer);
+
+	return true;
+}
+
+bool Mesh::read_vertices(
+	GltfFile& gltf_file,
+	const tg3_primitive& primitive,
+	std::vector<glm::vec3>& vertices,
+	std::vector<u32>& indices
+)
+{
+	i32 pos_accessor = gltf_file.find_attribute(primitive, "POSITION");
+	if (pos_accessor < 0) return false;
+
+	std::vector<f32> positions;
+	i32 pos_num_components = 0;
+
+	if (!gltf_file.read_accessor<f32>(pos_accessor, positions, pos_num_components) ||
+		pos_num_components != 3
+	) return false;
+
+	if (!add_vertices(gltf_file, primitive, positions, vertices, indices)) return false;
+
+	log::info("loaded primitive");
+	log::info("\tvertices: " + std::to_string(vertices.size()));
+	log::info("\tindices: " + std::to_string(indices.size()));
+
+	return true;
+}
+
+bool Mesh::add_vertices(
+	GltfFile& gltf_file,
+	const tg3_primitive& primitive,
+	const std::vector<f32>& positions,
+	std::vector<glm::vec3>& vertices,
+	std::vector<u32>& indices
+)
+{
+	const u64 vertex_count = positions.size() / 3;
+	indices.reserve(vertex_count);
+
+	std::unordered_map<glm::vec3, u32> unique_vertices;
+	const bool has_indices = primitive.indices != TG3_INDEX_NONE;
+
+	for (u64 i = 0; i < vertex_count; i++)
+	{
+		glm::vec3 pos;
+		memcpy(&pos, &positions[i * 3], 3 * sizeof(f32));
+
+		// inversion from Y-up to Z-up same would have to be applied to normals
+		// FIXME maybe change vulkan itself?
+		// maybe check somehow what axis the model uses
+		float tmp = pos[1];
+		pos[1] = -pos[2];
+		pos[2] = tmp;
+
+		if (has_indices)
+		{
+			vertices.push_back(pos);
+			continue;
+		}
+
+		auto [it, inserted] = unique_vertices.insert({
+			pos, static_cast<u32>(vertices.size())
 		});
 
-		if (!texture) return false;
+		if (inserted)
+		{
+			vertices.push_back(pos);
+		}
 
+		indices.push_back(it->second);
+	}
 
-		std::vector<Vertex> vertex_data = get_vertex_data(geometry, *texture);
-
-		GpuBuffer vertex_buffer = Gpu::upload(device_, vertex_data, vk::BufferUsageFlagBits::eVertexBuffer);
-
-		geometry_.emplace_back(std::move(geometry));
-		textures_.emplace_back(std::move(texture));
-		vertex_buffers_.emplace_back(std::move(vertex_buffer));
+	if (has_indices)
+	{
+		if (!read_indices(gltf_file, primitive, indices)) return false;
 	}
 
 	return true;
 }
 
-std::vector<Vertex> Mesh::get_vertex_data(const Geometry& geometry, const Texture& texture)
+bool Mesh::read_indices(
+	GltfFile& gltf_file,
+	const tg3_primitive& primitive,
+	std::vector<u32>& indices
+)
+{
+	i32 idx_num_components;
+	if (!gltf_file.read_accessor<u32>(primitive.indices, indices, idx_num_components)) return false;
+	return true;
+}
+
+std::vector<Vertex> Mesh::get_vertex_data(
+	const std::vector<glm::vec3>& vertices,
+	const std::vector<glm::vec2>& uvs
+)
 {
 	std::vector<Vertex> vertex_data;
-	u64 vertex_count = geometry.vertex_count();
-	vertex_data.reserve(vertex_count);
+	vertex_data.reserve(vertices.size());
 
-	for (u64 i = 0; i < vertex_count; i++)
+	for (u64 i = 0; i < vertices.size(); i++)
 	{
 		Vertex vertex {
-			.pos = geometry.vertices()[i],
+			.pos = vertices[i],
 			.color = glm::vec3(1.0f, 1.0f, 1.0f),
-			.uv = texture.uvs()[i]
+			.uv = uvs[i]
 		};
 		vertex_data.emplace_back(std::move(vertex));
 	}
@@ -94,6 +159,45 @@ std::vector<Vertex> Mesh::get_vertex_data(const Geometry& geometry, const Textur
 void Mesh::do_unload()
 {
 	if (!is_loaded()) return;
-
-	geometry_.clear();
 }
+
+bool Mesh::read_uvs(
+	GltfFile& gltf_file,
+	const tg3_primitive& primitive,
+	std::vector<glm::vec2>& out_uvs
+)
+{
+	i32 uv_accessor = gltf_file.find_attribute(primitive, "TEXCOORD_0");
+	if (uv_accessor < 0) return false;
+
+	std::vector<f32> uv_data;
+	i32 num_components = 0;
+
+	if (!gltf_file.read_accessor<f32>(uv_accessor, uv_data, num_components) ||
+		num_components != 2
+	) return false;
+
+	if (!add_uvs(uv_data, out_uvs)) return false;
+
+	return true;
+}
+
+bool Mesh::add_uvs(
+	const std::vector<f32>& uv_data,
+	std::vector<glm::vec2>& out_uvs
+)
+{
+	const u64 uv_count = uv_data.size() / 2;
+	out_uvs.reserve(uv_count);
+
+	for (u64 i = 0; i < uv_count; i++)
+	{
+		glm::vec2 uv;
+		memcpy(&uv, &uv_data[i * 2], 2 * sizeof(f32));
+
+		out_uvs.push_back(uv);
+	}
+
+	return true;
+}
+

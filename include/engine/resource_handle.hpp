@@ -48,7 +48,7 @@ namespace fluffy_fox
 		T* get() const;
 		bool is_valid() const;
 
-		const std::string& get_id() const
+		const std::string& resource_id() const
 		{
 			return resource_id_;
 		}

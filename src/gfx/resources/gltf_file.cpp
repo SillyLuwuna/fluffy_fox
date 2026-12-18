@@ -2,21 +2,16 @@
 #include "core/log.hpp"
 #include <iostream>
 
-using namespace fluffy_fox;
+using namespace fluffy_fox::gfx;
 
-GltfFile::GltfFile(const std::string& id, const Params&) :
-	Resource(id)
+GltfFile::GltfFile(const std::string& id, const Params& params) :
+	Resource(id, params)
 { }
-
-GltfFile::~GltfFile()
-{
-	unload();
-}
 
 bool GltfFile::do_load()
 {
 	tinygltf3::ErrorStack errors;
-	tg3_error_code err = tinygltf3::parse_file(model_, errors, get_id().c_str());
+	tg3_error_code err = tinygltf3::parse_file(model_, errors, path().c_str());
 
 	if (err != TG3_OK)
 	{
@@ -59,7 +54,25 @@ i32 GltfFile::find_attribute(const tg3_primitive& primitive, const char* name)
 	return -1;
 }
 
-u64 GltfFile::mesh_count()
+u32 GltfFile::mesh_count()
 {
-	return model_.get()->meshes_count;
+	return get_model().meshes_count;
+}
+
+u32 GltfFile::primitive_count(u32 mesh_idx)
+{
+	return get_model().meshes[mesh_idx].primitives_count;
+}
+
+bool GltfFile::get_primitive(u32 mesh_idx, u32 primitive_idx, tg3_primitive& primitive_out)
+{
+	const tg3_model& model = get_model();
+
+	if (mesh_idx >= model.meshes_count) return false;
+	const tg3_mesh& mesh = model.meshes[mesh_idx];
+
+	if (primitive_idx>= mesh.primitives_count) return false;
+	primitive_out = mesh.primitives[primitive_idx];
+
+	return true;
 }

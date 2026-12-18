@@ -4,10 +4,10 @@
 #include "fluff/types.hpp"
 using namespace fluff::types;
 
-using namespace fluffy_fox;
+using namespace fluffy_fox::gfx;
 
 Shader::Shader(const std::string& id, const Params& params) :
-	Resource(id),
+	Resource(id, params),
 	device_(params.device),
 	shader_module_(nullptr),
 	stage_(params.shader_stage)
@@ -15,14 +15,9 @@ Shader::Shader(const std::string& id, const Params& params) :
 
 }
 
-Shader::~Shader()
-{
-	unload();
-}
-
 bool Shader::do_load()
 {
-	std::vector<char> shader_code = read_file(get_id());
+	std::vector<char> shader_code = read_file(path());
 	if (shader_code.empty()) return false;
 
 	vk::ShaderModuleCreateInfo create_info {
