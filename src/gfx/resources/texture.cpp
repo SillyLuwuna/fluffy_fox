@@ -22,11 +22,23 @@ bool Texture::do_load()
 	tg3_primitive primitive;
 	gltf_file_->get_primitive(mesh_idx_, primitive_idx_, primitive);
 
-	const tg3_image* gltf_image = get_texture_image(gltf_file_->get_model(), primitive);
-	if (gltf_image == nullptr) return false;
-
 	Image image;
-	if (!decode_image(gltf_file_->get_model(), *gltf_image, image)) return false;
+	const tg3_image* gltf_image = get_texture_image(gltf_file_->get_model(), primitive);
+	if (gltf_image == nullptr)
+	{
+		// sample image if none was found
+		image.width = 1;
+		image.height = 1;
+		image.bytes = image.width * image.height * 4;
+		image.pixels = std::make_unique<u8[]>(image.bytes);
+		memset(image.pixels.get(), 255, image.bytes);
+		// return false;
+	}
+	else
+	{
+		if (!decode_image(gltf_file_->get_model(), *gltf_image, image)) return false;
+	}
+
 
 	u32 mip_levels = get_mip_levels(image.width, image.height);
 	gpu_image_ = Gpu::upload_image(device_, image, mip_levels);

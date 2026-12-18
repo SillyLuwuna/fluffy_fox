@@ -27,17 +27,27 @@ bool Mesh::do_load()
 
 	if (primitive.mode != TG3_MODE_TRIANGLES && primitive.mode != -1)
 	{
-		log::fatal("Mesh: unknown mode");
+		return false;
+		// log::fatal("Mesh: unknown mode");
 	}
 
 	std::vector<glm::vec3> vertices;
 	std::vector<u32> indices;
 	std::vector<glm::vec2> uvs;
+	std::vector<glm::vec3> colors;
 
 	if (!read_vertices(*gltf_file_, primitive, vertices, indices)) return false;
-	if (!read_uvs(*gltf_file_, primitive, uvs)) return false;
+	if (!read_uvs(*gltf_file_, primitive, uvs))
+	{
+		log::info("Mesh: no uvs found");
+	}
+	if (!read_colors(*gltf_file_, primitive, colors))
+	{
+		log::info("Mesh: no colors found");
+	}
 
-	std::vector<Vertex> vertex_data = get_vertex_data(vertices, uvs);
+
+	std::vector<Vertex> vertex_data = get_vertex_data(vertices, uvs, colors);
 
 	index_count_ = indices.size();
 	vertex_buffer_ = Gpu::upload(device_, vertex_data, vk::BufferUsageFlagBits::eVertexBuffer);
@@ -91,13 +101,6 @@ bool Mesh::add_vertices(
 		glm::vec3 pos;
 		memcpy(&pos, &positions[i * 3], 3 * sizeof(f32));
 
-		// inversion from Y-up to Z-up same would have to be applied to normals
-		// FIXME maybe change vulkan itself?
-		// maybe check somehow what axis the model uses
-		float tmp = pos[1];
-		pos[1] = -pos[2];
-		pos[2] = tmp;
-
 		if (has_indices)
 		{
 			vertices.push_back(pos);
@@ -137,18 +140,22 @@ bool Mesh::read_indices(
 
 std::vector<Vertex> Mesh::get_vertex_data(
 	const std::vector<glm::vec3>& vertices,
-	const std::vector<glm::vec2>& uvs
+	const std::vector<glm::vec2>& uvs,
+	const std::vector<glm::vec3>& colors
 )
 {
 	std::vector<Vertex> vertex_data;
 	vertex_data.reserve(vertices.size());
 
+	bool has_uvs = !uvs.empty();
+	bool has_colors = !colors.empty();
+
 	for (u64 i = 0; i < vertices.size(); i++)
 	{
 		Vertex vertex {
 			.pos = vertices[i],
-			.color = glm::vec3(1.0f, 1.0f, 1.0f),
-			.uv = uvs[i]
+			.color = has_colors ? colors[i] : glm::vec3{1, 1, 1},
+			.uv = has_uvs ? uvs[i] : glm::vec3{0, 0, 0}
 		};
 		vertex_data.emplace_back(std::move(vertex));
 	}
@@ -201,3 +208,42 @@ bool Mesh::add_uvs(
 	return true;
 }
 
+bool Mesh::read_colors(
+	GltfFile& gltf_file,
+	const tg3_primitive& primitive,
+	std::vector<glm::vec3>& out_color
+)
+{
+	i32 color_accessor = gltf_file.find_attribute(primitive, "COLOR_0");
+	if (color_accessor < 0) return false;
+
+	std::vector<f32> color_data;
+	i32 num_components = 0;
+
+	if (!gltf_file.read_accessor<f32>(color_accessor, color_data, num_components) ||
+		(num_components != 3 && num_components != 4)
+	) return false;
+
+	if (!add_colors(color_data, num_components, out_color)) return false;
+
+	return true;
+}
+
+bool Mesh::add_colors(
+	const std::vector<f32>& color_data,
+	i32 num_components,
+	std::vector<glm::vec3>& out_color
+)
+{
+	const u64 color_count = color_data.size() / 4;
+	out_color.reserve(color_count);
+
+	for (u64 i = 0; i < color_count; i++)
+	{
+		glm::vec4 color;
+		memcpy(&color, &color_data[i * num_components], num_components * sizeof(f32));
+		out_color.push_back(glm::vec3(color));
+	}
+
+	return true;
+}

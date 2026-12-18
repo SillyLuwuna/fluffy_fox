@@ -59,20 +59,27 @@ int main()
 
 	gfx::GpuAssets loader(renderer);
 
-	gfx::Model wolf = loader.load_model("models/source/kiu_1015162433_texture.glb");
-	gfx::Model shiba = loader.load_model("models/shiba.glb");
+	gfx::Model togore = loader.load_model("models/togore/scene.gltf");
+	gfx::Model shiba = loader.load_model("models/shiba/shiba.glb");
+	gfx::Model fox = loader.load_model("models/fox/fox.gltf");
 
 	float angle = 0.0f;
 
-	gfx::Transform wolf_transform {
-		.position = {1, 0, 0},
+	gfx::Transform fox_transform {
+		.position = {0, 0, 0},
 		.rotation = {0, 0, 0},
 		.scale = {0.5, 0.5, 0.5}
 	};
 
+	gfx::Transform togore_transform {
+		.position = {0, 0, 0},
+		.rotation = {0, 0, 0},
+		.scale = {0.1, 0.1, 0.1}
+	};
+
 	gfx::Transform shiba_transform {
 		.position = {-1, 0, 0},
-		.rotation = {glm::radians(-90.0f), 0, 0},
+		.rotation = {0, 0, 0},
 		.scale = {1.0, 1.0, 1.0}
 	};
 
@@ -80,7 +87,8 @@ int main()
 	// renderer.set_clear_color({0.00, 0.00, 0.00});
 
 	const u64 stat_cooldown_us = 1000000;
-	const u64 target_fps = 15000;
+	// const u64 target_fps = 15000;
+	const u64 target_fps = 120;
 	auto last_frame_time = std::chrono::high_resolution_clock::now();
 	u64 stat_elapsed = 0;
 	u64 stat_elapsed_curr = 0;
@@ -108,17 +116,16 @@ int main()
 		double delta_time = delta_us / 1000000.0;
 		angle += glm::radians(90.0f) * delta_time;
 
-		wolf_transform.rotation[0] = angle;
-		wolf_transform.rotation[1] = angle;
-		wolf_transform.rotation[2] = angle;
+		togore_transform.rotation[2] = angle;
 		shiba_transform.rotation[2] = -angle;
+		fox_transform.rotation[2] = angle;
 
 		renderer.set_camera(gfx::Camera::perspective({2, 2, 2}, {0, 0, 0}, 45));
 
-		wolf.set_tint({1, 0, 0});
-		shiba.set_tint({0, 1, 0});
-		renderer.draw(wolf, wolf_transform);
-		renderer.draw(shiba, shiba_transform);
+		togore.set_tint({0, 1, 0});
+		renderer.draw(togore, togore_transform);
+		// renderer.draw(shiba, shiba_transform);
+		// renderer.draw(fox, fox_transform);
 
 		renderer.draw_frame();
 

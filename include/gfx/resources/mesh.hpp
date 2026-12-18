@@ -53,11 +53,6 @@ namespace fluffy_fox::gfx
 			std::vector<u32>& indices
 		);
 
-		std::vector<Vertex> get_vertex_data(
-			const std::vector<glm::vec3>& vertices,
-			const std::vector<glm::vec2>& uvs
-		);
-
 		static bool read_uvs(
 			GltfFile& gltf_file,
 			const tg3_primitive& primitive,
@@ -67,6 +62,24 @@ namespace fluffy_fox::gfx
 		static bool add_uvs(
 			const std::vector<f32>& uv_data,
 			std::vector<glm::vec2>& out_uvs
+		);
+
+		static bool read_colors(
+			GltfFile& gltf_file,
+			const tg3_primitive& primitive,
+			std::vector<glm::vec3>& out_color
+		);
+
+		static bool add_colors(
+			const std::vector<f32>& color_data,
+			i32 num_components,
+			std::vector<glm::vec3>& out_color
+		);
+
+		std::vector<Vertex> get_vertex_data(
+			const std::vector<glm::vec3>& vertices,
+			const std::vector<glm::vec2>& uvs,
+			const std::vector<glm::vec3>& colors
 		);
 
 	protected:

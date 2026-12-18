@@ -39,7 +39,7 @@ namespace fluffy_fox::gfx
 			DescriptorAllocator& allocator,
 			u8 frames_in_flight,
 			ResourceHandle<Texture> texture,
-			glm::vec3 tint = {0, 0, 0}
+			glm::vec3 tint = {1, 1, 1}
 		);
 
 		// Material(const Material& other);

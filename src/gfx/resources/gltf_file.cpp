@@ -1,6 +1,5 @@
 #include "gfx/resources/gltf_file.hpp"
 #include "core/log.hpp"
-#include <iostream>
 
 using namespace fluffy_fox::gfx;
 

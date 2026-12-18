@@ -41,5 +41,6 @@ FSInput vertMain(VSInput input)
 [shader("fragment")]
 float4 fragMain(FSInput input) : SV_TARGET
 {
-	return texture_color.Sample(input.texture_coord) + float4(tint_color, 0.0);
+	float4 tex_color = texture_color.Sample(input.texture_coord);
+	return tex_color * float4(tint_color, 1.0) * float4(input.color, 1.0);
 }

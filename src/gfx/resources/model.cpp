@@ -35,7 +35,7 @@ std::vector<ResourceHandle<Mesh>> Model::load_meshes(const std::string& path)
 			ResourceHandle<Mesh> mesh = load_mesh(path, i, j);
 			if (!mesh)
 			{
-				log::fatal("Model: Could not load material at " +
+				log::fatal("Model: Could not load mesh at " +
 					path +
 					" (mesh: " +
 					std::to_string(i + 1) + "/" + std::to_string(mesh_count) +
@@ -71,7 +71,7 @@ std::vector<std::shared_ptr<Material>> Model::load_materials(const std::string& 
 			ResourceHandle<Texture> texture = load_texture(path, i, j);
 			if (!texture)
 			{
-				log::fatal("Model: Could not load material at " +
+				log::info("Model: Could not load texture / texture not found at " +
 					path +
 					" (mesh: " +
 					std::to_string(i + 1) + "/" + std::to_string(mesh_count) +
