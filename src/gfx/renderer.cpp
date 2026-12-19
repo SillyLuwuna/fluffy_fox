@@ -264,12 +264,12 @@ void Renderer::on_window_resize(i32, i32)
 	framebuffer_resized_ = true;
 }
 
-void Renderer::on_window_focus(bool focus)
+void Renderer::on_window_focus(bool /* focus */)
 {
-	if (!focus)
-	{
-		window_.block_while_unfocused();
-	}
+	// if (!focus)
+	// {
+	// 	window_.block_while_unfocused();
+	// }
 }
 
 Instance::Version Renderer::make_version(u32 major, u32 minor, u32 patch)

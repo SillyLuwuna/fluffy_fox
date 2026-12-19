@@ -15,7 +15,7 @@ namespace fluffy_fox::gfx
 			static const glm::vec3 up = {0.0f, 0.0f, 1.0f};
 			static const float aspect_ratio = 16.0 / 9.0;
 			static const float near_plane = 0.1f;
-			static const float far_plane = 10.0f;
+			static const float far_plane = 1000.0f;
 
 			Camera camera;
 

@@ -60,21 +60,29 @@ int main()
 	gfx::GpuAssets loader(renderer);
 
 	gfx::Model togore = loader.load_model("models/togore/scene.gltf");
+	gfx::Model shia = loader.load_model("models/shia/ShiaPlushie.glb");
+	// gfx::Model togore = loader.load_model("models/asriel/scene.gltf");
 	gfx::Model shiba = loader.load_model("models/shiba/shiba.glb");
 	gfx::Model fox = loader.load_model("models/fox/fox.gltf");
 
 	float angle = 0.0f;
 
 	gfx::Transform fox_transform {
-		.position = {0, 0, 0},
+		.position = {-50, 0, 0},
 		.rotation = {0, 0, 0},
-		.scale = {0.5, 0.5, 0.5}
+		.scale = {0.2, 0.2, 0.2}
+	};
+
+	gfx::Transform center_transform {
+		.position = {0, 0, -1},
+		.rotation = {0, glm::radians(180.0f), 0},
+		.scale = {1.0, 1.0, 1.0}
 	};
 
 	gfx::Transform togore_transform {
-		.position = {0, 0, 0},
+		.position = {50, 0, 0},
 		.rotation = {0, 0, 0},
-		.scale = {0.1, 0.1, 0.1}
+		.scale = {1.0, 1.0, 1.6}
 	};
 
 	gfx::Transform shiba_transform {
@@ -119,11 +127,13 @@ int main()
 		togore_transform.rotation[2] = angle;
 		shiba_transform.rotation[2] = -angle;
 		fox_transform.rotation[2] = angle;
+		center_transform.rotation[2] = angle;
 
 		renderer.set_camera(gfx::Camera::perspective({2, 2, 2}, {0, 0, 0}, 45));
 
-		togore.set_tint({0, 1, 0});
+		// togore.set_tint({0, 1, 0});
 		renderer.draw(togore, togore_transform);
+		renderer.draw(shia, center_transform);
 		// renderer.draw(shiba, shiba_transform);
 		// renderer.draw(fox, fox_transform);
 
