@@ -68,7 +68,7 @@ int main()
 	float angle = 0.0f;
 
 	gfx::Transform fox_transform {
-		.position = {-50, 0, 0},
+		.position = {0, 5, 0},
 		.rotation = {0, 0, 0},
 		.scale = {0.2, 0.2, 0.2}
 	};
@@ -86,22 +86,19 @@ int main()
 	};
 
 	gfx::Transform shiba_transform {
-		.position = {-5, 0, 0},
+		.position = {5, 0, 0},
 		.rotation = {0, 0, 0},
 		.scale = {1.0, 1.0, 1.0}
 	};
 
 	renderer.set_clear_color({0.00, 0.75, 1.00});
-	// renderer.set_clear_color({0.00, 0.00, 0.00});
 
-	const u64 stat_cooldown_us = 1000000;
-	// const u64 target_fps = 15000;
-	const u64 target_fps = 120;
-	auto last_frame_time = std::chrono::high_resolution_clock::now();
-	u64 stat_elapsed = 0;
+	const u64 target_fps = 60;
+	float delta_time = 0;
+	const u64 stat_cooldown = 1000000;
 	u64 stat_elapsed_curr = 0;
+	u64 stat_elapsed = 0;
 	u64 frame_count = 0;
-	i64 delta_t_correction = 0;
 
 	bool left = false;
 	bool right = false;
@@ -139,15 +136,9 @@ int main()
 
 	window.cursor_move_event().subscribe([&](double x, double y){
 		mouse_pos = { x, y };
-		// glm::vec2 new_mouse_pos = { x, y };
-		// mouse_delta = (new_mouse_pos - mouse_pos);
-		// mouse_pos = new_mouse_pos;
-		// log::info(std::to_string(mouse_scalar) + " (" + std::to_string(mouse_vec[0]) + "," + std::to_string(mouse_vec[1]) + ")");
 	});
 
 	glm::vec3 camera_pos = {2, 2, 2};
-	// glm::vec3 camera_look = {0, 0, 0};
-	// glm::vec3 camera_front = glm::normalize(camera_look - camera_pos);
 
 	glm::vec2 last_mouse_pos = mouse_pos;
 
@@ -159,31 +150,18 @@ int main()
 
 	while (!window.should_close())
 	{
+		auto frame_start_time = std::chrono::high_resolution_clock::now();
+
 		window.poll_events();
 
-		auto frame_start_time = std::chrono::high_resolution_clock::now();
-		u64 delta_us = std::chrono::duration_cast<std::chrono::microseconds>(frame_start_time - last_frame_time).count();
-		float delta_ms = (float)delta_us / 1000000.0;
-		last_frame_time = frame_start_time;
-
-		stat_elapsed += delta_us;
-		stat_elapsed_curr += delta_us;
-		if (stat_elapsed >= stat_cooldown_us)
-		{
-			// spdlog::info("fps: {:.2f}", (double)frame_count / ((double)stat_elapsed_curr / 1000000.0));
-			stat_elapsed -= stat_cooldown_us;
-			stat_elapsed_curr = 0;
-			frame_count = 0;
-		}
-
-		glm::vec2 mouse_delta = (mouse_pos - last_mouse_pos) * sensitivity * delta_ms;
+		glm::vec2 mouse_delta = (mouse_pos - last_mouse_pos) * sensitivity * delta_time;
 		last_mouse_pos = mouse_pos;
 
 		camera_yaw -= mouse_delta.x;
 		camera_pitch -= mouse_delta.y;
 
-		// camera_pitch = glm::clamp<float>(camera_pitch, -(glm::half_pi<float>() - 0.01), (glm::half_pi<float>() - 0.01));
-		// camera_yaw = glm::mod<float>(camera_yaw, glm::pi<float>());
+		camera_yaw = glm::mod<float>(camera_yaw, glm::two_pi<float>());
+		camera_pitch = glm::clamp<float>(camera_pitch, -(glm::half_pi<float>() - 0.01), (glm::half_pi<float>() - 0.01));
 
 		glm::vec3 camera_front = glm::normalize(glm::vec3{
 			glm::cos(camera_yaw) * glm::cos(camera_pitch),
@@ -194,23 +172,22 @@ int main()
 		glm::vec3 camera_left = -glm::normalize(glm::cross(camera_front, {0, 0, 1}));
 		glm::vec3 camera_up = glm::normalize(glm::cross(camera_front, camera_left));
 
-		if (front) { camera_pos += camera_front * speed * delta_ms; }
-		if (back) { camera_pos -= camera_front * speed * delta_ms; }
-		if (left) { camera_pos += camera_left * speed * delta_ms; }
-		if (right) { camera_pos -= camera_left * speed * delta_ms; }
-		if (up) { camera_pos += camera_up * speed * delta_ms; }
-		if (down) { camera_pos -= camera_up * speed * delta_ms; }
+		if (front) { camera_pos += camera_front * speed * delta_time; }
+		if (back) { camera_pos -= camera_front * speed * delta_time; }
+		if (left) { camera_pos += camera_left * speed * delta_time; }
+		if (right) { camera_pos -= camera_left * speed * delta_time; }
+		if (up) { camera_pos += camera_up * speed * delta_time; }
+		if (down) { camera_pos -= camera_up * speed * delta_time; }
 
-		double delta_time = delta_us / 1000000.0;
-		angle += glm::radians(90.0f) * delta_time;
+		angle += glm::radians(90.0f) * delta_time * 4;
 
-		togore_transform.rotation[2] = angle;
+		togore_transform.rotation[2] = angle * 0.1;
 		shiba_transform.rotation[2] = -angle;
 		fox_transform.rotation[2] = angle;
 		center_transform.rotation[2] = angle;
 
 		glm::vec3 camera_look = camera_pos + camera_front;
-		renderer.set_camera(gfx::Camera::perspective(camera_pos, camera_look, 45));
+		renderer.set_camera(gfx::Camera::perspective(camera_pos, camera_look, 75));
 
 		// togore.set_tint({0, 1, 0});
 		renderer.draw(togore, togore_transform);
@@ -220,13 +197,27 @@ int main()
 
 		renderer.draw_frame();
 
+		auto frame_end_time = std::chrono::high_resolution_clock::now();
 		frame_count++;
 
-		u64 target_delta_us = 1000000 / target_fps;
-		delta_t_correction += target_delta_us - delta_us;
-		delta_t_correction = std::clamp(delta_t_correction, -(i64)target_delta_us, (i64)target_delta_us);
-		u64 wait_us = (i64)(target_delta_us + delta_t_correction) < (i64)delta_us ? 0 : (target_delta_us - delta_us + delta_t_correction);
+		u64 frame_delta_us = std::chrono::duration_cast<std::chrono::microseconds>(frame_end_time - frame_start_time).count();
+
+		u64 target_delta_us = (1000000 / target_fps);
+		u64 wait_us = target_delta_us < frame_delta_us ? 0 : (target_delta_us - frame_delta_us);
+
 		std::this_thread::sleep_for(std::chrono::microseconds(wait_us));
+		u64 delta_us = (frame_delta_us + wait_us);
+		delta_time = (float)delta_us / 1000000.0;
+
+		stat_elapsed += delta_us;
+		stat_elapsed_curr += delta_us;
+		if (stat_elapsed >= stat_cooldown)
+		{
+			spdlog::info("fps: {:.1f}", (double)frame_count / ((double)stat_elapsed_curr / 1000000.0));
+			stat_elapsed -= stat_cooldown;
+			stat_elapsed_curr = 0;
+			frame_count = 0;
+		}
 	}
 
 	renderer.device().logical().waitIdle();
