@@ -86,7 +86,7 @@ int main()
 	};
 
 	gfx::Transform shiba_transform {
-		.position = {-1, 0, 0},
+		.position = {-5, 0, 0},
 		.rotation = {0, 0, 0},
 		.scale = {1.0, 1.0, 1.0}
 	};
@@ -103,12 +103,59 @@ int main()
 	u64 frame_count = 0;
 	i64 delta_t_correction = 0;
 
+	bool left = false;
+	bool right = false;
+	bool front = false;
+	bool back = false;
+	bool up = false;
+	bool down = false;
+
 	window.key_pressed_event().subscribe([&](input::KeyInput key){
 		if (key.pressed)
 		{
-			log::info(key.name());
+			if (key.key_code == input::KeyCode::a) { left = true; }
+			else if (key.key_code == input::KeyCode::d) { right = true; }
+			else if (key.key_code == input::KeyCode::w) { front = true; }
+			else if (key.key_code == input::KeyCode::s) { back = true; }
+			else if (key.key_code == input::KeyCode::space) { up = true; }
+			else if (key.key_code == input::KeyCode::left_shift) { down = true; }
+		}
+		else
+		{
+			if (key.key_code == input::KeyCode::a) { left = false; }
+			else if (key.key_code == input::KeyCode::d) { right = false; }
+			else if (key.key_code == input::KeyCode::w) { front = false; }
+			else if (key.key_code == input::KeyCode::s) { back = false; }
+			else if (key.key_code == input::KeyCode::space) { up = false; }
+			else if (key.key_code == input::KeyCode::left_shift) { down = false; }
 		}
 	});
+
+	window.set_cursor_mode(input::CursorMode::endless);
+
+
+	glm::vec2 mouse_pos = {0, 0};
+	// glm::vec2 mouse_delta = {0, 0};
+
+	window.cursor_move_event().subscribe([&](double x, double y){
+		mouse_pos = { x, y };
+		// glm::vec2 new_mouse_pos = { x, y };
+		// mouse_delta = (new_mouse_pos - mouse_pos);
+		// mouse_pos = new_mouse_pos;
+		// log::info(std::to_string(mouse_scalar) + " (" + std::to_string(mouse_vec[0]) + "," + std::to_string(mouse_vec[1]) + ")");
+	});
+
+	glm::vec3 camera_pos = {2, 2, 2};
+	// glm::vec3 camera_look = {0, 0, 0};
+	// glm::vec3 camera_front = glm::normalize(camera_look - camera_pos);
+
+	glm::vec2 last_mouse_pos = mouse_pos;
+
+	float camera_yaw = 0;
+	float camera_pitch = 0;
+
+	float sensitivity = 0.10f;
+	float speed = 2.00;
 
 	while (!window.should_close())
 	{
@@ -116,6 +163,7 @@ int main()
 
 		auto frame_start_time = std::chrono::high_resolution_clock::now();
 		u64 delta_us = std::chrono::duration_cast<std::chrono::microseconds>(frame_start_time - last_frame_time).count();
+		float delta_ms = (float)delta_us / 1000000.0;
 		last_frame_time = frame_start_time;
 
 		stat_elapsed += delta_us;
@@ -128,6 +176,31 @@ int main()
 			frame_count = 0;
 		}
 
+		glm::vec2 mouse_delta = (mouse_pos - last_mouse_pos) * sensitivity * delta_ms;
+		last_mouse_pos = mouse_pos;
+
+		camera_yaw -= mouse_delta.x;
+		camera_pitch -= mouse_delta.y;
+
+		// camera_pitch = glm::clamp<float>(camera_pitch, -(glm::half_pi<float>() - 0.01), (glm::half_pi<float>() - 0.01));
+		// camera_yaw = glm::mod<float>(camera_yaw, glm::pi<float>());
+
+		glm::vec3 camera_front = glm::normalize(glm::vec3{
+			glm::cos(camera_yaw) * glm::cos(camera_pitch),
+			glm::sin(camera_yaw) * glm::cos(camera_pitch),
+			glm::sin(camera_pitch)
+		});
+
+		glm::vec3 camera_left = -glm::normalize(glm::cross(camera_front, {0, 0, 1}));
+		glm::vec3 camera_up = glm::normalize(glm::cross(camera_front, camera_left));
+
+		if (front) { camera_pos += camera_front * speed * delta_ms; }
+		if (back) { camera_pos -= camera_front * speed * delta_ms; }
+		if (left) { camera_pos += camera_left * speed * delta_ms; }
+		if (right) { camera_pos -= camera_left * speed * delta_ms; }
+		if (up) { camera_pos += camera_up * speed * delta_ms; }
+		if (down) { camera_pos -= camera_up * speed * delta_ms; }
+
 		double delta_time = delta_us / 1000000.0;
 		angle += glm::radians(90.0f) * delta_time;
 
@@ -136,13 +209,14 @@ int main()
 		fox_transform.rotation[2] = angle;
 		center_transform.rotation[2] = angle;
 
-		renderer.set_camera(gfx::Camera::perspective({2, 2, 2}, {0, 0, 0}, 45));
+		glm::vec3 camera_look = camera_pos + camera_front;
+		renderer.set_camera(gfx::Camera::perspective(camera_pos, camera_look, 45));
 
 		// togore.set_tint({0, 1, 0});
-		// renderer.draw(togore, togore_transform);
+		renderer.draw(togore, togore_transform);
 		renderer.draw(shia, center_transform);
-		// renderer.draw(shiba, shiba_transform);
-		// renderer.draw(fox, fox_transform);
+		renderer.draw(shiba, shiba_transform);
+		renderer.draw(fox, fox_transform);
 
 		renderer.draw_frame();
 

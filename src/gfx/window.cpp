@@ -210,3 +210,8 @@ std::pair<i32, i32> Window::framebuffer_size() const
 	glfwGetFramebufferSize(window_, &width, &height);
 	return { width, height };
 }
+
+void Window::set_cursor_mode(input::CursorMode mode)
+{
+	glfwSetInputMode(window_, GLFW_CURSOR, input::cursor_mode_glfw_id(mode));
+}

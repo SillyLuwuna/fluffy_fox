@@ -2,6 +2,7 @@
 
 #include "gfx/instance.hpp"
 #include "input/input_data.hpp"
+#include "input/cursor_mode.hpp"
 #include <fluff/events.hpp>
 #define VULKAN_HPP_NO_STRUCT_CONSTRUCTORS
 #include <vulkan/vulkan_raii.hpp>
@@ -72,6 +73,8 @@ namespace fluffy_fox::gfx
 
 		bool should_close() const;
 		void poll_events() const;
+
+		void set_cursor_mode(input::CursorMode mode);
 
 		// width and height
 		std::pair<i32, i32> framebuffer_size() const;
