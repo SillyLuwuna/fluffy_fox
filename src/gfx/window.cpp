@@ -35,20 +35,70 @@ void Window::setup_events()
 
 	glfwSetFramebufferSizeCallback(window_, resize_callback);
 	glfwSetWindowFocusCallback(window_, focus_callback);
+
+	// glfwSetInputMode(window_, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
+	if (glfwRawMouseMotionSupported())
+	{
+		log::info("using raw mouse input");
+		glfwSetInputMode(window_, GLFW_RAW_MOUSE_MOTION, GLFW_TRUE);
+	}
+	glfwSetKeyCallback(window_, key_callback);
+	glfwSetCursorEnterCallback(window_, cursor_enter_callback);
+	glfwSetCursorPosCallback(window_, cursor_position_callback);
+	glfwSetMouseButtonCallback(window_, mouse_button_callback);
+	glfwSetScrollCallback(window_, scroll_callback);
 }
 
-void Window::resize_callback(GLFWwindow* window, i32 width, i32 height)
+void Window::resize_callback(GLFWwindow* window_ptr, i32 width, i32 height)
 {
-	Window* obj = reinterpret_cast<Window*>(glfwGetWindowUserPointer(window));
-	obj->resize_event_.invoke(width, height);
+	Window& window = *reinterpret_cast<Window*>(glfwGetWindowUserPointer(window_ptr));
+	window.resize_event_.invoke(width, height);
 }
 
-void Window::focus_callback(GLFWwindow* window, i32 focused)
+void Window::focus_callback(GLFWwindow* window_ptr, i32 focused)
 {
-	Window* obj = reinterpret_cast<Window*>(glfwGetWindowUserPointer(window));
+	Window& window = *reinterpret_cast<Window*>(glfwGetWindowUserPointer(window_ptr));
 
-	obj->waiting_for_focus_ = false;
-	obj->focus_event_.invoke(focused);
+	window.waiting_for_focus_ = false;
+	window.focus_event_.invoke(focused);
+}
+
+void Window::key_callback(GLFWwindow* window_ptr, i32 key, i32, i32 action, i32)
+{
+	if (action == GLFW_REPEAT) return;
+
+	Window& window = *reinterpret_cast<Window*>(glfwGetWindowUserPointer(window_ptr));
+	window.key_pressed_event_.invoke({
+		.key_code = input::key_code_from_glfw_id(key),
+		.pressed = (action == GLFW_PRESS)
+	});
+}
+
+void Window::cursor_enter_callback(GLFWwindow* window_ptr, int entered)
+{
+	Window& window = *reinterpret_cast<Window*>(glfwGetWindowUserPointer(window_ptr));
+	window.cursor_enter_event_.invoke(entered);
+}
+
+void Window::cursor_position_callback(GLFWwindow* window_ptr, double xpos, double ypos)
+{
+	Window& window = *reinterpret_cast<Window*>(glfwGetWindowUserPointer(window_ptr));
+	window.cursor_move_event_.invoke(xpos, ypos);
+}
+
+void Window::mouse_button_callback(GLFWwindow* window_ptr, i32 button, i32 action, i32)
+{
+	Window& window = *reinterpret_cast<Window*>(glfwGetWindowUserPointer(window_ptr));
+	window.cursor_key_pressed_event_.invoke({
+		.key_code = input::cursor_key_code_from_glfw_id(button),
+		.pressed = (action == GLFW_PRESS)
+	});
+}
+
+void Window::scroll_callback(GLFWwindow* window_ptr, double xoffset, double yoffset)
+{
+	Window& window = *reinterpret_cast<Window*>(glfwGetWindowUserPointer(window_ptr));
+	window.scroll_event_.invoke(xoffset, yoffset);
 }
 
 Window::~Window()

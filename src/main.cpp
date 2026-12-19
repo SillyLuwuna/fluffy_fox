@@ -52,7 +52,7 @@ int main()
 	gfx::Renderer renderer(
 		window,
 		"demo",
-		gfx::Renderer::make_version(0, 1, 0),
+		gfx::Renderer::make_version(0, 2, 0),
 		frames_in_flight,
 		validation_layers
 	);
@@ -103,6 +103,13 @@ int main()
 	u64 frame_count = 0;
 	i64 delta_t_correction = 0;
 
+	window.key_pressed_event().subscribe([&](input::KeyInput key){
+		if (key.pressed)
+		{
+			log::info(key.name());
+		}
+	});
+
 	while (!window.should_close())
 	{
 		window.poll_events();
@@ -115,7 +122,7 @@ int main()
 		stat_elapsed_curr += delta_us;
 		if (stat_elapsed >= stat_cooldown_us)
 		{
-			spdlog::info("fps: {:.2f}", (double)frame_count / ((double)stat_elapsed_curr / 1000000.0));
+			// spdlog::info("fps: {:.2f}", (double)frame_count / ((double)stat_elapsed_curr / 1000000.0));
 			stat_elapsed -= stat_cooldown_us;
 			stat_elapsed_curr = 0;
 			frame_count = 0;
@@ -132,7 +139,7 @@ int main()
 		renderer.set_camera(gfx::Camera::perspective({2, 2, 2}, {0, 0, 0}, 45));
 
 		// togore.set_tint({0, 1, 0});
-		renderer.draw(togore, togore_transform);
+		// renderer.draw(togore, togore_transform);
 		renderer.draw(shia, center_transform);
 		// renderer.draw(shiba, shiba_transform);
 		// renderer.draw(fox, fox_transform);

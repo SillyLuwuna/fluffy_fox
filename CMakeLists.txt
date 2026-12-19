@@ -55,6 +55,7 @@ endif()
 
 target_compile_definitions(${LIB} PRIVATE
 	GLM_FORCE_DEPTH_ZERO_TO_ONE=1
+	GLFW_INCLUDE_VULKAN=1
 )
 
 # libraries
