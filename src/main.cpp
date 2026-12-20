@@ -92,7 +92,7 @@ int main()
 
 	renderer.set_clear_color({0.00, 0.75, 1.00});
 
-	const u64 target_fps = 60;
+	const u64 target_fps = 360;
 	float delta_time = 0;
 	const u64 stat_cooldown = 1000000;
 	u64 stat_elapsed_curr = 0;
@@ -144,7 +144,7 @@ int main()
 	float camera_yaw = 0;
 	float camera_pitch = 0;
 
-	float sensitivity = 0.10f;
+	float sensitivity = 0.002f;
 	float speed = 2.00;
 
 	while (!window.should_close())
@@ -153,7 +153,7 @@ int main()
 
 		window.poll_events();
 
-		glm::vec2 mouse_delta = (mouse_pos - last_mouse_pos) * sensitivity * delta_time;
+		glm::vec2 mouse_delta = (mouse_pos - last_mouse_pos) * sensitivity;
 		last_mouse_pos = mouse_pos;
 
 		camera_yaw -= mouse_delta.x;
@@ -195,16 +195,10 @@ int main()
 		// });
 
 		renderer.add_point_light({
-			.pos = {0, 0, 2},
+			.pos = {100, 100, 100},
 			.color = {1, 1, 1},
-			.intensity = 2.0,
+			.intensity = 100000.0,
 		});
-
-		// renderer.add_point_light({
-		// 	.pos = {0, 0, -2},
-		// 	.color = {0, 0, 1},
-		// 	.intensity = 0.3,
-		// });
 
 		// togore.set_tint({0, 1, 0});
 		renderer.draw(togore, togore_transform);

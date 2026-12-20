@@ -137,7 +137,7 @@ float4 frag_main(FSInput input) : SV_TARGET
 	float4 tex_color = texture_color.Sample(input.texture_coord);
 	float3 albedo = tex_color.rgb * tint_color * input.color;
 
-	// float shininess = 16; // TODO bind shininess to model
+	// float shininess = 16; // TODO bind shininess to model (could just be 8 + metallic * 256 or something)
 	// float3 ambient = {0.1, 0.1, 0.1}; // TODO UniformBuffer of ambient light
 
 	float roughness = 0.8;
@@ -154,7 +154,13 @@ float4 frag_main(FSInput input) : SV_TARGET
 	{
 		PointLight light = point_lights[i];
 
-		float3 L = normalize(light.pos - input.world_pos);
+		float light_radius = 100000.0;
+		float radius_squared = light_radius * light_radius;
+
+		float3 L = light.pos - input.world_pos;
+		float distance_squared = dot(L, L);
+		if (distance_squared >= radius_squared) continue;
+		L = L * rsqrt(distance_squared); // normalization while extracting distance_squared;
 		float3 H = normalize(V + L);
 
 		float N_dot_L = dot(N, L);
@@ -183,13 +189,15 @@ float4 frag_main(FSInput input) : SV_TARGET
 			V_dot_H
 		);
 
-		color += (diffuse + specular) * N_dot_L * light.intensity;
+		// physically based attenuation mixed with radius falloff
+		float window_ratio = distance_squared / (light_radius * light_radius);
+		float light_window = saturate(1.0 - (window_ratio * window_ratio));
+		float attenuation = (light_window * light_window) / max(distance_squared, 1e-4);
 
-	// 	float NdotL = max(dot(N, V), 0.0);
-	// 	float NdotH = max(dot(N, H), 0.0);
+		color += (diffuse + specular) * N_dot_L * light.color * light.intensity * attenuation;
 
-	// 	float3 diffuse = albedo * light.color * NdotL;
-	// 	float3 specular = light.color * pow(NdotH, shininess) * (NdotL > 0.0 ? 1.0 : 0.0);
+	// 	float3 diffuse = albedo * light.color * N_dot_L;
+	// 	float3 specular = light.color * pow(N_dot_H, shininess) * (N_dot_L > 0.0 ? 1.0 : 0.0);
 
 	// 	color += (diffuse + specular) * light.intensity;
 	}

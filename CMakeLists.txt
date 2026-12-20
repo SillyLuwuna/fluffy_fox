@@ -113,7 +113,7 @@ target_compile_options(${LIB} PRIVATE
 	-Wall
 	-Wextra
 	-Wpedantic
-	-O3
+	-O1
 )
 
 # file(
@@ -138,7 +138,7 @@ target_compile_options(${BIN} PRIVATE
 	-Wall
 	-Wextra
 	-Wpedantic
-	-O3
+	-O1
 )
 
 # tests
