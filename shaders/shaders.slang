@@ -1,3 +1,5 @@
+static const float PI = 3.14159265f;
+
 struct Camera
 {
 	float4x4 view;
@@ -41,6 +43,7 @@ struct FSInput
 
 [[vk::binding(0, 1)]] Sampler2D texture_color; // set 1, binding 0
 [[vk::binding(1, 1)]] ConstantBuffer<float3> tint_color; // set 1, binding 1
+// [[vk::binding(2, 1)]] ConstantBuffer<float> roughness; // set 1, binding 2
 
 [[vk::push_constant]] ConstantBuffer<PushConstant> push_constant;
 
@@ -59,37 +62,137 @@ FSInput vert_main(VSInput input)
 	return output;
 }
 
+float pow5(float x)
+{
+	float x_squared = x * x;
+	return x_squared * x_squared * x;
+}
+
+float3 get_diffuse(
+	float3 albedo,
+	float roughness,
+	float metallic,
+	float L_dot_H,
+	float N_dot_L,
+	float N_dot_V
+)
+{
+	// Disney Diffuse
+
+	float F_0 = 1.0;
+	float F_90 = 0.5 + 2.0 * (roughness * (L_dot_H * L_dot_H));
+
+	float F_diffuse = lerp(F_0, F_90, pow5(1 - N_dot_L)) * lerp(F_0, F_90, pow5(1 - N_dot_V));
+	float3 diffuse = (albedo / PI) * F_diffuse;
+
+	return diffuse * (1.0 - metallic);
+}
+
+// N = normal
+// H = halfway direction between incidence direction (outwards) and viewing direction (outwards)
+float D_ggx(float roughness, float N_dot_H)
+{
+	float r_squared = roughness * roughness;
+	float N_dot_H_squared = N_dot_H * N_dot_H;
+	float partial_denominator = (r_squared - 1.0) * N_dot_H_squared + 1.0;
+	float denominator = PI * (partial_denominator * partial_denominator);
+
+	return r_squared / denominator;
+}
+
+float G_1(float N_dot_X, float a)
+{
+	float a2 = a * a;
+	return 2.0 * N_dot_X / (N_dot_X + sqrt(a2 + (1.0 - a2) * N_dot_X * N_dot_X));
+}
+
+float3 F_schlick(float3 F_0, float3 F_90, float V_dot_H)
+{
+	return lerp(F_0, F_90, pow5(1 - V_dot_H));
+}
+
+float3 get_specular(
+	float3 albedo,
+	float roughness,
+	float metallic,
+	float N_dot_L,
+	float N_dot_V,
+	float N_dot_H,
+	float V_dot_H
+)
+{
+	float3 F_0 = lerp(float3(0.04, 0.04, 0.04), albedo, metallic); // PERF doesn't need to be recalculated for each light
+	float3 F_90 = float3(1, 1, 1);
+
+	float D = D_ggx(roughness, N_dot_H);
+	float G = G_1(N_dot_L , roughness) * G_1(N_dot_V , roughness);
+	float3 F = F_schlick(F_0, F_90, V_dot_H);
+
+	return (D * G * F) / (4 * N_dot_L * N_dot_V);
+}
+
 [shader("fragment")]
 float4 frag_main(FSInput input) : SV_TARGET
 {
 	float4 tex_color = texture_color.Sample(input.texture_coord);
 	float3 albedo = tex_color.rgb * tint_color * input.color;
 
-	float shininess = 16; // TODO bind shininess to model
-	float3 ambient = {0.1, 0.1, 0.1}; // TODO UniformBuffer of ambient light
+	// float shininess = 16; // TODO bind shininess to model
+	// float3 ambient = {0.1, 0.1, 0.1}; // TODO UniformBuffer of ambient light
 
-	float3 color = ambient * albedo;
+	float roughness = 0.8;
+	float metallic = 0.0;
 
+	// float3 color = ambient * albedo;
+	float3 color = {0, 0, 0};
+
+	roughness = max(roughness, 0.045);
 	float3 N = normalize(input.normal); // because input.normal gets interpolated
 	float3 V = normalize(camera.pos - input.world_pos);
+
 	for (int i = 0; i < point_lights_count; i++)
 	{
 		PointLight light = point_lights[i];
 
 		float3 L = normalize(light.pos - input.world_pos);
-		float3 H = normalize(L + V);
+		float3 H = normalize(V + L);
 
-		float NdotL = max(dot(N, L), 0.0);
-		float NdotH = max(dot(N, H), 0.0);
+		float N_dot_L = dot(N, L);
+		if (N_dot_L <= 0.0) continue;
+		float N_dot_V = max(dot(N, V), 1e-4); // prevent division by 0
+		float N_dot_H = max(dot(N, H), 0);
+		float V_dot_H = max(dot(V, H), 0);
+		float L_dot_H = max(dot(L, H), 0);
 
-		float3 diffuse = albedo * light.color * NdotL;
-		float3 specular = light.color * pow(NdotH, shininess) * (NdotL > 0.0 ? 1.0 : 0.0);
+		float3 diffuse = get_diffuse(
+			albedo,
+			roughness,
+			metallic,
+			L_dot_H,
+			N_dot_L,
+			N_dot_V
+		);
 
-		color += (diffuse + specular) * light.intensity;
+		float3 specular = get_specular(
+			albedo,
+			roughness,
+			metallic,
+			N_dot_L,
+			N_dot_V,
+			N_dot_H,
+			V_dot_H
+		);
+
+		color += (diffuse + specular) * N_dot_L * light.intensity;
+
+	// 	float NdotL = max(dot(N, V), 0.0);
+	// 	float NdotH = max(dot(N, H), 0.0);
+
+	// 	float3 diffuse = albedo * light.color * NdotL;
+	// 	float3 specular = light.color * pow(NdotH, shininess) * (NdotL > 0.0 ? 1.0 : 0.0);
+
+	// 	color += (diffuse + specular) * light.intensity;
 	}
 
 	return float4(color, 1.0);
-	// return float4(point_lights[0].intensity / 100, 0, 0, 1);
-	//return float4(point_lights[0].pos / 2, 1);
-	//return float4(N * 0.5 + 0.5, 1);
 }

@@ -178,7 +178,7 @@ int main()
 		if (up) { camera_pos += camera_up * speed * delta_time; }
 		if (down) { camera_pos -= camera_up * speed * delta_time; }
 
-		angle += glm::radians(90.0f) * delta_time * 4;
+		angle += glm::radians(90.0f) * delta_time * 1;
 
 		togore_transform.rotation[2] = angle * 0.1;
 		shiba_transform.rotation[2] = -angle;
@@ -188,10 +188,16 @@ int main()
 		glm::vec3 camera_look = camera_pos + camera_front;
 		renderer.set_camera(gfx::Camera::perspective(camera_pos, camera_look, 75));
 
+		// renderer.add_point_light({
+		// 	.pos = {100, 100, 100},
+		// 	.color = {1, 1, 1},
+		// 	.intensity = 0.25,
+		// });
+
 		renderer.add_point_light({
-			.pos = {100, 100, 100},
+			.pos = {0, 0, 2},
 			.color = {1, 1, 1},
-			.intensity = 0.25,
+			.intensity = 2.0,
 		});
 
 		// renderer.add_point_light({

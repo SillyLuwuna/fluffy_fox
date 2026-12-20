@@ -56,6 +56,12 @@ std::vector<vk::DescriptorSetLayoutBinding> Pipeline::material_bindings()
 			.descriptorCount = 1,
 			.stageFlags = vk::ShaderStageFlagBits::eFragment
 		},
+		// {
+		// 	.binding = 2,
+		// 	.descriptorType = vk::DescriptorType::eUniformBuffer,
+		// 	.descriptorCount = 1,
+		// 	.stageFlags = vk::ShaderStageFlagBits::eFragment
+		// },
 	};
 }
 
