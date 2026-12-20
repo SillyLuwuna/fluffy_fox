@@ -29,7 +29,6 @@ void setup_logger()
 	spdlog::set_default_logger(logger);
 }
 
-// TODO push constants
 // TODO instancing
 // TODO batch draw calls
 // TODO indirect drawing
@@ -188,6 +187,18 @@ int main()
 
 		glm::vec3 camera_look = camera_pos + camera_front;
 		renderer.set_camera(gfx::Camera::perspective(camera_pos, camera_look, 75));
+
+		renderer.add_point_light({
+			.pos = {100, 100, 100},
+			.color = {1, 1, 1},
+			.intensity = 0.25,
+		});
+
+		// renderer.add_point_light({
+		// 	.pos = {0, 0, -2},
+		// 	.color = {0, 0, 1},
+		// 	.intensity = 0.3,
+		// });
 
 		// togore.set_tint({0, 1, 0});
 		renderer.draw(togore, togore_transform);

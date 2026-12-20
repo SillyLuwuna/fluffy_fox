@@ -46,8 +46,9 @@ bool Mesh::do_load()
 		log::info("Mesh: no colors found");
 	}
 
+	std::vector<glm::vec3> normals = get_normals(vertices, indices);
 
-	std::vector<Vertex> vertex_data = get_vertex_data(vertices, uvs, colors);
+	std::vector<Vertex> vertex_data = get_vertex_data(vertices, normals, uvs, colors);
 
 	index_count_ = indices.size();
 	vertex_buffer_ = Gpu::upload(device_, vertex_data, vk::BufferUsageFlagBits::eVertexBuffer);
@@ -140,6 +141,7 @@ bool Mesh::read_indices(
 
 std::vector<Vertex> Mesh::get_vertex_data(
 	const std::vector<glm::vec3>& vertices,
+	const std::vector<glm::vec3>& normals,
 	const std::vector<glm::vec2>& uvs,
 	const std::vector<glm::vec3>& colors
 )
@@ -154,6 +156,7 @@ std::vector<Vertex> Mesh::get_vertex_data(
 	{
 		Vertex vertex {
 			.pos = vertices[i],
+			.normal = normals[i],
 			.color = has_colors ? colors[i] : glm::vec3{1, 1, 1},
 			.uv = has_uvs ? uvs[i] : glm::vec3{0, 0, 0}
 		};
@@ -246,4 +249,33 @@ bool Mesh::add_colors(
 	}
 
 	return true;
+}
+
+std::vector<glm::vec3> Mesh::get_normals(
+	const std::vector<glm::vec3>& vertices,
+	const std::vector<u32>& indices
+)
+{
+	std::vector<glm::vec3> normals(vertices.size(), glm::vec3(0.0f));
+
+	for (u64 i = 0; i < indices.size(); i += 3)
+	{
+		u32 i0 = indices[i];
+		u32 i1 = indices[i + 1];
+		u32 i2 = indices[i + 2];
+
+		glm::vec3 normal = glm::cross(vertices[i1] - vertices[i0], vertices[i2] - vertices[i0]);
+
+		normals[i0] += normal;
+		normals[i1] += normal;
+		normals[i2] += normal;
+	}
+
+	for (glm::vec3& normal : normals)
+	{
+		// deal with degenerate triangles + normalize
+		normal = (glm::dot(normal, normal) > 1e-20f) ? glm::normalize(normal) : glm::vec3(0, 1, 0);
+	}
+
+	return normals;
 }

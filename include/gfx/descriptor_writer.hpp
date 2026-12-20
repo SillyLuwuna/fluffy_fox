@@ -1,6 +1,7 @@
 #pragma once
 
 #include "gfx/resources/texture.hpp"
+#include "gfx/storage_buffer.hpp"
 #include "gfx/uniform_buffer.hpp"
 #include <deque>
 #define VULKAN_HPP_NO_STRUCT_CONSTRUCTORS
@@ -29,6 +30,21 @@ namespace fluffy_fox::gfx
 				.dstBinding = binding,
 				.descriptorCount = 1,
 				.descriptorType = uniform.descriptor_type(),
+				.pBufferInfo = &info
+			});
+
+			return *this;
+		}
+
+		template <typename T>
+		DescriptorWriter& write(u32 binding, const StorageBuffer<T>& storage)
+		{
+			vk::DescriptorBufferInfo& info = buffer_keep_alive_.emplace_back(storage.descriptor_info());
+
+			writes_.emplace_back(vk::WriteDescriptorSet {
+				.dstBinding = binding,
+				.descriptorCount = 1,
+				.descriptorType = storage.descriptor_type(),
 				.pBufferInfo = &info
 			});
 

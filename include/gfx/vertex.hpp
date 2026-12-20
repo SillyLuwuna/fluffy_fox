@@ -15,6 +15,7 @@ namespace fluffy_fox::gfx
 	struct Vertex
 	{
 		glm::vec3 pos;
+		glm::vec3 normal;
 		glm::vec3 color;
 		glm::vec2 uv;
 
@@ -49,10 +50,16 @@ namespace fluffy_fox::gfx
 					.location = 1,
 					.binding = 0,
 					.format = vk::Format::eR32G32B32Sfloat,
-					.offset = offsetof(Vertex, color)
+					.offset = offsetof(Vertex, normal)
 				},
 				{
 					.location = 2,
+					.binding = 0,
+					.format = vk::Format::eR32G32B32Sfloat,
+					.offset = offsetof(Vertex, color)
+				},
+				{
+					.location = 3,
 					.binding = 0,
 					.format = vk::Format::eR32G32Sfloat,
 					.offset = offsetof(Vertex, uv)
@@ -63,15 +70,15 @@ namespace fluffy_fox::gfx
 	};
 }
 
-namespace std
-{
-	template<> struct hash<fluffy_fox::gfx::Vertex>
-	{
-		size_t operator()(fluffy_fox::gfx::Vertex const& vertex) const
-		{
-			return ((hash<glm::vec3>()(vertex.pos) ^ (hash<glm::vec3>()(vertex.color) << 1)) >> 1) ^ (hash<glm::vec2>()(vertex.uv) << 1);
-		}
-	};
-}
+// namespace std
+// {
+// 	template<> struct hash<fluffy_fox::gfx::Vertex>
+// 	{
+// 		size_t operator()(fluffy_fox::gfx::Vertex const& vertex) const
+// 		{
+// 			return ((hash<glm::vec3>()(vertex.pos) ^ (hash<glm::vec3>()(vertex.color) << 1)) >> 1) ^ (hash<glm::vec2>()(vertex.uv) << 1);
+// 		}
+// 	};
+// }
 
 

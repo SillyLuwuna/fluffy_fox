@@ -12,6 +12,8 @@
 #include "gfx/pipeline.hpp"
 #include "gfx/swapchain.hpp"
 #include "gfx/resources/model.hpp"
+#include "gfx/point_light.hpp"
+#include "gfx/storage_buffer.hpp"
 #define VULKAN_HPP_NO_STRUCT_CONSTRUCTORS
 #include <vulkan/vulkan_raii.hpp>
 
@@ -37,6 +39,9 @@ namespace fluffy_fox::gfx
 		Command command;
 
 		UniformBuffer<Camera> camera;
+		StorageBuffer<PointLight> point_lights;
+		UniformBuffer<u32> point_lights_count;
+
 		vk::DescriptorSet global_set;
 		std::vector<DrawCmd> draws;
 	};
@@ -49,6 +54,8 @@ namespace fluffy_fox::gfx
 	class Renderer
 	{
 	private:
+		static const u32 max_lights = 16;
+
 		u8 frames_in_flight_;
 		u8 curr_frame_;
 
@@ -69,6 +76,7 @@ namespace fluffy_fox::gfx
 		Camera camera_; // what the user last set -> TODO should be in it's own struct
 		std::vector<DrawCmd> pending_draws_;
 		glm::vec3 clear_color_;
+		std::vector<PointLight> point_lights_;
 
 		bool framebuffer_resized_;
 
@@ -109,6 +117,7 @@ namespace fluffy_fox::gfx
 
 		void set_clear_color(const glm::vec3& color);
 		void set_camera(const Camera& camera);
+		void add_point_light(const PointLight& point_light);
 		void draw(
 			const ResourceHandle<Mesh> mesh,
 			const std::shared_ptr<Material> material,

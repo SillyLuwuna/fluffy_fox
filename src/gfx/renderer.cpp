@@ -60,12 +60,16 @@ std::vector<FrameData> Renderer::create_frames(u8 count)
 			.present_complete_semaphor = vk::raii::Semaphore(device_.logical(), vk::SemaphoreCreateInfo()),
 			.command = Command(device_, device_.graphics_command_pool()),
 			.camera = UniformBuffer<Camera>(device_),
+			.point_lights = StorageBuffer<PointLight>(device_, max_lights), // TODO make way to dynamically add more lights (sync and resize to double)
+			.point_lights_count = UniformBuffer<u32>(device_),
 			.global_set = global_allocator_.allocate(),
 			.draws = {}
 		};
 
 		DescriptorWriter()
 			.write(0, frame.camera)
+			.write(1, frame.point_lights)
+			.write(2, frame.point_lights_count)
 			.update(device_, frame.global_set);
 
 		frames.emplace_back(std::move(frame));
@@ -336,6 +340,12 @@ void Renderer::draw_frame()
 	frame.draws = std::move(pending_draws_);
 	pending_draws_.clear();
 	frame.camera.set(camera_);
+	frame.point_lights_count.set(point_lights_.size());
+	for (u32 i = 0; i < point_lights_.size(); i++)
+	{
+		frame.point_lights.set(i, point_lights_[i]);
+	}
+	point_lights_.clear();
 
 	auto [result, image_index] = swapchain_.swapchain().acquireNextImage(
 		std::numeric_limits<u64>::max(),
@@ -396,4 +406,9 @@ void Renderer::draw_frame()
 	}
 
 	curr_frame_ = (curr_frame_ + 1) % frames_in_flight_;
+}
+
+void Renderer::add_point_light(const PointLight& point_light)
+{
+	point_lights_.emplace_back(point_light);
 }

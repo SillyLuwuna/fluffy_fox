@@ -2,7 +2,6 @@
 #include "core/log.hpp"
 
 #include <iostream>
-#define GLFW_INCLUDE_VULKAN
 #include <GLFW/glfw3.h>
 
 using namespace fluffy_fox::gfx;

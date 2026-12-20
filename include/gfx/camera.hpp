@@ -9,6 +9,7 @@ namespace fluffy_fox::gfx
 	{
 		glm::mat4 view;
 		glm::mat4 proj;
+		glm::vec3 pos;
 
 		constexpr static Camera perspective(glm::vec3 pos, glm::vec3 look_at, float fov)
 		{
@@ -21,6 +22,7 @@ namespace fluffy_fox::gfx
 
 			camera.view = glm::lookAt(pos, look_at, up);
 			camera.proj = glm::perspective(glm::radians(fov), aspect_ratio, near_plane, far_plane);
+			camera.pos = pos;
 
 			return camera;
 		}

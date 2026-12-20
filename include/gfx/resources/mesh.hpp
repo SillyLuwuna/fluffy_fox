@@ -76,8 +76,14 @@ namespace fluffy_fox::gfx
 			std::vector<glm::vec3>& out_color
 		);
 
+		std::vector<glm::vec3> get_normals(
+			const std::vector<glm::vec3>& vertices,
+			const std::vector<u32>& indices
+		);
+
 		std::vector<Vertex> get_vertex_data(
 			const std::vector<glm::vec3>& vertices,
+			const std::vector<glm::vec3>& normals,
 			const std::vector<glm::vec2>& uvs,
 			const std::vector<glm::vec3>& colors
 		);

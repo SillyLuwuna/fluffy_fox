@@ -24,8 +24,20 @@ std::vector<vk::DescriptorSetLayoutBinding> Pipeline::global_bindings()
 			.binding = 0,
 			.descriptorType = vk::DescriptorType::eUniformBuffer,
 			.descriptorCount = 1,
-			.stageFlags = vk::ShaderStageFlagBits::eVertex
-		}
+			.stageFlags = vk::ShaderStageFlagBits::eVertex | vk::ShaderStageFlagBits::eFragment
+		},
+		{
+			.binding = 1,
+			.descriptorType = vk::DescriptorType::eStorageBuffer,
+			.descriptorCount = 1,
+			.stageFlags = vk::ShaderStageFlagBits::eFragment
+		},
+		{
+			.binding = 2,
+			.descriptorType = vk::DescriptorType::eUniformBuffer,
+			.descriptorCount = 1,
+			.stageFlags = vk::ShaderStageFlagBits::eFragment
+		},
 	};
 }
 
@@ -151,14 +163,14 @@ std::vector<vk::PipelineShaderStageCreateInfo> Pipeline::get_shader_stages(
 	vk::PipelineShaderStageCreateInfo vertex_shader_stage_info {
 		.stage = vk::ShaderStageFlagBits::eVertex,
 		.module = shader->get_shader_module(),
-		.pName = "vertMain",
+		.pName = "vert_main",
 		.pSpecializationInfo = nullptr
 	};
 
 	vk::PipelineShaderStageCreateInfo fragment_shader_stage_info {
 		.stage = vk::ShaderStageFlagBits::eFragment,
 		.module = shader->get_shader_module(),
-		.pName = "fragMain",
+		.pName = "frag_main",
 		.pSpecializationInfo = nullptr
 	};
 
