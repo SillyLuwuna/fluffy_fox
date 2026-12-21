@@ -7,6 +7,12 @@ struct Camera
 	float3 pos;
 };
 
+struct Material
+{
+	float roughness;
+	float metallic;
+};
+
 struct PushConstant
 {
 	float4x4 model;
@@ -17,7 +23,7 @@ struct PointLight
 	float3 pos;
 	float3 color;
 	float intensity;
-	float padding;
+	float radius;
 };
 
 struct VSInput
@@ -43,7 +49,7 @@ struct FSInput
 
 [[vk::binding(0, 1)]] Sampler2D texture_color; // set 1, binding 0
 [[vk::binding(1, 1)]] ConstantBuffer<float3> tint_color; // set 1, binding 1
-// [[vk::binding(2, 1)]] ConstantBuffer<float> roughness; // set 1, binding 2
+[[vk::binding(2, 1)]] StructuredBuffer<Material> material; // set 1, binding 2
 
 [[vk::push_constant]] ConstantBuffer<PushConstant> push_constant;
 
@@ -140,13 +146,11 @@ float4 frag_main(FSInput input) : SV_TARGET
 	// float shininess = 16; // TODO bind shininess to model (could just be 8 + metallic * 256 or something)
 	// float3 ambient = {0.1, 0.1, 0.1}; // TODO UniformBuffer of ambient light
 
-	float roughness = 0.8;
-	float metallic = 0.0;
-
 	// float3 color = ambient * albedo;
 	float3 color = {0, 0, 0};
 
-	roughness = max(roughness, 0.045);
+	float roughness = max(material[0].roughness, 0.045);
+	float metallic = material[0].metallic;
 	float3 N = normalize(input.normal); // because input.normal gets interpolated
 	float3 V = normalize(camera.pos - input.world_pos);
 
@@ -154,8 +158,7 @@ float4 frag_main(FSInput input) : SV_TARGET
 	{
 		PointLight light = point_lights[i];
 
-		float light_radius = 100000.0;
-		float radius_squared = light_radius * light_radius;
+		float radius_squared = light.radius * light.radius;
 
 		float3 L = light.pos - input.world_pos;
 		float distance_squared = dot(L, L);
@@ -190,7 +193,7 @@ float4 frag_main(FSInput input) : SV_TARGET
 		);
 
 		// physically based attenuation mixed with radius falloff
-		float window_ratio = distance_squared / (light_radius * light_radius);
+		float window_ratio = distance_squared / radius_squared;
 		float light_window = saturate(1.0 - (window_ratio * window_ratio));
 		float attenuation = (light_window * light_window) / max(distance_squared, 1e-4);
 

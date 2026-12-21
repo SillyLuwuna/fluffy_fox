@@ -75,3 +75,13 @@ bool GltfFile::get_primitive(u32 mesh_idx, u32 primitive_idx, tg3_primitive& pri
 
 	return true;
 }
+
+u32 GltfFile::texture_count()
+{
+	return get_model().textures_count;
+}
+
+u32 GltfFile::material_count()
+{
+	return get_model().materials_count;
+}

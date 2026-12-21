@@ -55,6 +55,14 @@ namespace fluffy_fox::gfx
 			u32 mip_levels
 		);
 
+		void transition_buffer_layout(
+			vk::Buffer buffer,
+			vk::AccessFlags2 src_access_mask,
+			vk::AccessFlags2 dst_access_mask,
+			vk::PipelineStageFlags2 src_stage_mask,
+			vk::PipelineStageFlags2 dst_stage_mask
+		);
+
 		void generate_mipmaps(GpuImage& image);
 
 		void begin();

@@ -27,13 +27,16 @@ namespace fluffy_fox::gfx
 	private:
 		const Device& device_;
 		ResourceHandle<GltfFile> gltf_file_;
-		u32 mesh_idx_;
-		u32 primitive_idx_;
+		i32 texture_idx_;
+		// u32 mesh_idx_;
+		// u32 primitive_idx_;
 
 		GpuImage gpu_image_;
 		vk::raii::Sampler sampler_;
 
-		const tg3_image* get_texture_image(const tg3_model& model, const tg3_primitive& primitive);
+		bool load_gltf_;
+
+		const tg3_image* get_texture_image(const tg3_model& model, u32 texture_idx);
 		std::string get_base_dir();
 		bool decode_image(const tg3_model& model, const tg3_image& image, Image& out_image);
 		u32 get_mip_levels(i32 width, i32 height) const;
@@ -44,28 +47,26 @@ namespace fluffy_fox::gfx
 		void do_unload() override;
 
 	public:
-		struct Params
+		struct GltfParams
 		{
 			const Device& device;
-			u32 mesh_idx;
-			u32 primitive_idx;
+			i32 texture_idx;
 
-			std::string key(const std::string& path) const {
-				// PERF might be inneficient to possibly load, unload and load again the gltf file
-				ResourceHandle<GltfFile> gltf_file = ResourceManager::instance().load<GltfFile>(path);
-				if (!gltf_file) return {};
-
-				tg3_primitive primitive;
-				gltf_file->get_primitive(mesh_idx, primitive_idx, primitive);
-				if (primitive.material < 0) return {};
-
-				const tg3_material& material = gltf_file->get_model().materials[primitive.material];
-				i32 texture_index = material.pbr_metallic_roughness.base_color_texture.index;
-				return "#texture" + std::to_string(texture_index);
+			std::string key() const {
+				return "#texture" + std::to_string(texture_idx);
 			}
 		};
 
-		explicit Texture(const std::string& gltf_file_path, const Params& params);
+		struct Params
+		{
+			const Device& device;
+			const Image& image;
+
+			std::string key() const { return {}; }
+		};
+
+		explicit Texture(const std::string& id, const Params& params);
+		explicit Texture(const std::string& gltf_file_path, const GltfParams& params);
 		~Texture() override { unload(); }
 
 		vk::DescriptorImageInfo descriptor_info() const;

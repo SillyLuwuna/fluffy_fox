@@ -1,8 +1,10 @@
 #pragma once
 
 #include "gfx/descriptor_allocator.hpp"
+#include "gfx/local_storage_buffer.hpp"
 #include "gfx/resources/texture.hpp"
 #include "gfx/uniform_buffer.hpp"
+#include "engine/resource.hpp"
 #define VULKAN_HPP_NO_STRUCT_CONSTRUCTORS
 #include <vulkan/vulkan_raii.hpp>
 #include <tiny_gltf_v3.h>
@@ -10,8 +12,6 @@
 #include <fluff/types.hpp>
 
 using namespace fluff::types;
-
-#include "engine/resource.hpp"
 
 namespace fluffy_fox::gfx
 {
@@ -21,26 +21,69 @@ namespace fluffy_fox::gfx
 		UniformBuffer<glm::vec3> tint;
 	};
 
-	// TODO when this class eventually pulls materials from the gltf file
-	// don't pull the same material twice just because it was from
-	// a different mesh/primitive, since some primitives reuse materials
-	class Material
+	struct ShaderMaterial
+	{
+		float roughness;
+		float metallic;
+	};
+
+	// TODO save pre-load variables in a struct, maybe heap allocated
+	// and then delete them once loaded to save memory
+	class Material : public Resource
 	{
 	private:
 		const Device& device_;
 		DescriptorAllocator& allocator_;
+		ResourceHandle<GltfFile> gltf_file_;
+		i32 material_idx_;
+		u8 frames_in_flight_;
+		glm::vec3 pre_load_tint_;
+
 		ResourceHandle<Texture> texture_;
+		std::optional<LocalStorageBuffer<ShaderMaterial>> shader_material_;
 
 		std::vector<MaterialFrame> frames_;
 
+		bool is_loaded_version_;
+
+		std::vector<MaterialFrame> create_frames(u8 frames_in_flight, glm::vec3 tint) const;
+
+	protected:
+		bool do_load() override;
+		void do_unload() override;
+
 	public:
-		explicit Material(
-			const Device& device,
-			DescriptorAllocator& allocator,
-			u8 frames_in_flight,
-			ResourceHandle<Texture> texture,
-			glm::vec3 tint = {1, 1, 1}
-		);
+		struct Params
+		{
+			const Device& device;
+			DescriptorAllocator& allocator;
+			i32 material_idx;
+			u8 frames_in_flight;
+			glm::vec3 tint = {1, 1, 1};
+
+			std::string key() const {
+				return "#material" + std::to_string(material_idx);
+			};
+		};
+
+		struct ParamsNoLoad
+		{
+			const Device& device;
+			DescriptorAllocator& allocator;
+			u8 frames_in_flight;
+			ResourceHandle<Texture> texture;
+			float roughness = 0.7;
+			float metallic = 0.1;
+			glm::vec3 tint = {1, 1, 1};
+
+			std::string key(const std::string& path) const {
+				return path;
+			};
+		};
+
+		explicit Material(const std::string& id, const ParamsNoLoad& params);
+		explicit Material(const std::string& gltf_file_path, const Params& params);
+		~Material() override { unload(); }
 
 		// Material(const Material& other);
 
@@ -48,10 +91,7 @@ namespace fluffy_fox::gfx
 
 		inline glm::vec3 tint(u8 frame) const { return frames_[frame].tint.get(); }
 		inline void set_tint(u8 frame, glm::vec3 tint) { frames_[frame].tint.set(tint); }
-		inline const vk::DescriptorSet descriptor_set(u8 frame) const
-		{
-			return frames_[frame].descriptor;
-		}
+		inline const vk::DescriptorSet descriptor_set(u8 frame) const { return frames_[frame].descriptor; }
 	};
 }
 

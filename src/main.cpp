@@ -90,7 +90,8 @@ int main()
 		.scale = {1.0, 1.0, 1.0}
 	};
 
-	renderer.set_clear_color({0.00, 0.75, 1.00});
+	// renderer.set_clear_color({0.00, 0.75, 1.00});
+	renderer.set_clear_color({0.00, 0.00, 0.00});
 
 	const u64 target_fps = 360;
 	float delta_time = 0;
@@ -195,9 +196,17 @@ int main()
 		// });
 
 		renderer.add_point_light({
-			.pos = {100, 100, 100},
-			.color = {1, 1, 1},
-			.intensity = 100000.0,
+			.pos = {-2, 0, 0},
+			.color = {0, 0, 1},
+			.intensity = 3.0,
+			.radius = 100.0
+		});
+
+		renderer.add_point_light({
+			.pos = {2, 0, 0},
+			.color = {1, 0, 1},
+			.intensity = 3.0,
+			.radius = 100.0
 		});
 
 		// togore.set_tint({0, 1, 0});

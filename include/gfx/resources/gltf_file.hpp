@@ -194,6 +194,8 @@ public:
 
 	u32 mesh_count();
 	u32 primitive_count(u32 mesh_idx);
+	u32 texture_count();
+	u32 material_count();
 };
 
 }

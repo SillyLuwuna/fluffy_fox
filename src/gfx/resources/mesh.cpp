@@ -51,8 +51,8 @@ bool Mesh::do_load()
 	std::vector<Vertex> vertex_data = get_vertex_data(vertices, normals, uvs, colors);
 
 	index_count_ = indices.size();
-	vertex_buffer_ = Gpu::upload(device_, vertex_data, vk::BufferUsageFlagBits::eVertexBuffer);
-	index_buffer_ = Gpu::upload(device_, indices, vk::BufferUsageFlagBits::eIndexBuffer);
+	vertex_buffer_ = Gpu::upload(device_, vertex_data, vk::BufferUsageFlagBits::eVertexBuffer, vk::PipelineStageFlagBits2::eVertexShader);
+	index_buffer_ = Gpu::upload(device_, indices, vk::BufferUsageFlagBits::eIndexBuffer, vk::PipelineStageFlagBits2::eVertexShader);
 
 	return true;
 }
@@ -278,4 +278,20 @@ std::vector<glm::vec3> Mesh::get_normals(
 	}
 
 	return normals;
+}
+
+i32 Mesh::material_id() const
+{
+	tg3_primitive primitive;
+	gltf_file_->get_primitive(mesh_idx_, primitive_idx_, primitive);
+	return primitive.material;
+}
+
+i32 Mesh::texture_id() const
+{
+	i32 mat_id = material_id();
+	if (mat_id < 0) return -1;
+
+	const tg3_material& material = gltf_file_->get_model().materials[mat_id];
+	return material.pbr_metallic_roughness.base_color_texture.index;
 }

@@ -53,6 +53,7 @@ namespace fluffy_fox::gfx
 			mapped_memory_(other.mapped_memory_),
 			count_(other.count_)
 		{
+			other.buffer_ = nullptr;
 			other.mapped_memory_ = nullptr;
 			other.count_ = 0;
 		}
@@ -63,6 +64,7 @@ namespace fluffy_fox::gfx
 			mapped_memory_ = other.mapped_memory_;
 			count_ = other.count_;
 
+			other.buffer_ = nullptr;
 			other.mapped_memory_ = nullptr;
 			other.count_ = 0;
 

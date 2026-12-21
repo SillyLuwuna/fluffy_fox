@@ -86,8 +86,9 @@ namespace fluffy_fox
 			unload_all();
 		}
 
-		template <typename T>
-		static ResourceHandle<T> load(const std::string& resource_id, const typename T::Params& params = {});
+		template <typename T, typename P = T::Params>
+		static ResourceHandle<T> load(const std::string& resource_id, const P& params = {});
+		// static ResourceHandle<T> load(const std::string& resource_id, const typename T::Params& params = {});
 
 		template <typename T>
 		static bool has_resource(const std::string& resource_id)
@@ -101,8 +102,9 @@ namespace fluffy_fox
 
 namespace fluffy_fox
 {
-	template <typename T>
-	ResourceHandle<T> ResourceManager::load(const std::string& path, const typename T::Params& params)
+	template <typename T, typename P>
+	ResourceHandle<T> ResourceManager::load(const std::string& path, const P& params)
+	// ResourceHandle<T> ResourceManager::load(const std::string& path, const typename T::Params& params)
 	{
 		ResourceManager& instance = ResourceManager::instance();
 		const std::string resource_id = Resource::id(path, Resource::param_key(path, params));

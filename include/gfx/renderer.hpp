@@ -28,7 +28,7 @@ namespace fluffy_fox::gfx
 	struct DrawCmd
 	{
 		ResourceHandle<Mesh> mesh;
-		std::shared_ptr<Material> material;
+		ResourceHandle<Material> material;
 		glm::mat4 model;
 	};
 
@@ -120,7 +120,7 @@ namespace fluffy_fox::gfx
 		void add_point_light(const PointLight& point_light);
 		void draw(
 			const ResourceHandle<Mesh> mesh,
-			const std::shared_ptr<Material> material,
+			const ResourceHandle<Material> material,
 			const Transform& transform,
 			const DrawOpts& draw_options = {}
 		);

@@ -4,26 +4,47 @@
 
 using namespace fluffy_fox::gfx;
 
-Texture::Texture(const std::string& gltf_file_path, const Params& params) :
+Texture::Texture(const std::string& gltf_file_path, const GltfParams& params) :
 	Resource(gltf_file_path, params),
 	device_(params.device),
 	gltf_file_(nullptr),
-	mesh_idx_(params.mesh_idx),
-	primitive_idx_(params.primitive_idx),
+	texture_idx_(params.texture_idx),
+	// mesh_idx_(params.mesh_idx),
+	// primitive_idx_(params.primitive_idx),
 	gpu_image_(GpuImage::empty()),
-	sampler_(nullptr)
+	sampler_(nullptr),
+	load_gltf_(true)
 { }
+
+Texture::Texture(const std::string& id, const Params& params) :
+	Resource(id, params),
+	device_(params.device),
+	gltf_file_(nullptr),
+	texture_idx_(-1),
+	gpu_image_(Gpu::upload_image(
+		device_,
+		params.image,
+		get_mip_levels(params.image.width, params.image.height)
+	)),
+	sampler_(create_sampler(params.device)),
+	load_gltf_(false)
+{
+
+}
 
 bool Texture::do_load()
 {
+	if (!load_gltf_) return true;
+
+	if (texture_idx_ < 0) return false;
+
 	gltf_file_ = ResourceManager::instance().load<GltfFile>(path());
 	if (!gltf_file_) return false;
 
-	tg3_primitive primitive;
-	gltf_file_->get_primitive(mesh_idx_, primitive_idx_, primitive);
+	if ((u32)texture_idx_ >= gltf_file_->get_model().textures_count) return false;
 
 	Image image;
-	const tg3_image* gltf_image = get_texture_image(gltf_file_->get_model(), primitive);
+	const tg3_image* gltf_image = get_texture_image(gltf_file_->get_model(), texture_idx_);
 	if (gltf_image == nullptr)
 	{
 		// sample image if none was found
@@ -85,13 +106,13 @@ void Texture::do_unload()
 	sampler_ = nullptr;
 }
 
-const tg3_image* Texture::get_texture_image(const tg3_model& model, const tg3_primitive& primitive)
+const tg3_image* Texture::get_texture_image(const tg3_model& model, u32 texture_index)
 {
-	if (primitive.material < 0) return nullptr;
-
-	const tg3_material* material = &model.materials[primitive.material];
-	i32 texture_index = material->pbr_metallic_roughness.base_color_texture.index;
-	if (texture_index < 0) return nullptr;
+	// if (primitive.material < 0) return nullptr;
+	//
+	// const tg3_material* material = &model.materials[primitive.material];
+	// i32 texture_index = material->pbr_metallic_roughness.base_color_texture.index;
+	// if (texture_index < 0) return nullptr;
 
 	const tg3_texture* texture = &model.textures[texture_index];
 	i32 image_index = texture->source;

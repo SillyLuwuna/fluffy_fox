@@ -1,5 +1,6 @@
 #pragma once
 
+#include "gfx/local_storage_buffer.hpp"
 #include "gfx/resources/texture.hpp"
 #include "gfx/storage_buffer.hpp"
 #include "gfx/uniform_buffer.hpp"
@@ -45,6 +46,21 @@ namespace fluffy_fox::gfx
 				.dstBinding = binding,
 				.descriptorCount = 1,
 				.descriptorType = storage.descriptor_type(),
+				.pBufferInfo = &info
+			});
+
+			return *this;
+		}
+
+		template <typename T>
+		DescriptorWriter& write(u32 binding, const LocalStorageBuffer<T>& local_storage)
+		{
+			vk::DescriptorBufferInfo& info = buffer_keep_alive_.emplace_back(local_storage.descriptor_info());
+
+			writes_.emplace_back(vk::WriteDescriptorSet {
+				.dstBinding = binding,
+				.descriptorCount = 1,
+				.descriptorType = local_storage.descriptor_type(),
 				.pBufferInfo = &info
 			});
 

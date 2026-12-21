@@ -112,6 +112,8 @@ namespace fluffy_fox::gfx
 		inline const GpuBuffer& vertex_buffer() const { return vertex_buffer_; }
 		inline const GpuBuffer& index_buffer() const { return index_buffer_; }
 		inline u32 index_count() const { return index_count_; }
+		i32 material_id() const;
+		i32 texture_id() const;
 	};
 }
 

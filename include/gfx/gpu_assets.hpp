@@ -8,7 +8,7 @@ namespace fluffy_fox::gfx
 {
 	class GpuAssets
 	{
-		// TODO make code clean
+		// TODO make code clean, rework
 	private:
 		Renderer& renderer_;
 
@@ -30,20 +30,20 @@ namespace fluffy_fox::gfx
 			const std::string& path
 		);
 
-		ResourceHandle<Texture> load_texture(
-			const std::string& path,
-			u32 mesh_idx = 0,
-			u32 primitive_idx = 0
-		);
+		// ResourceHandle<Texture> load_texture(
+		// 	const std::string& path,
+		// 	u32 mesh_idx = 0,
+		// 	u32 primitive_idx = 0
+		// );
 
-		std::vector<ResourceHandle<Texture>> load_textures(
-			const std::string& path,
-			u32 mesh_idx = 0
-		);
-
-		std::vector<ResourceHandle<Texture>> load_all_textures(
-			const std::string& path
-		);
+		// std::vector<ResourceHandle<Texture>> load_textures(
+		// 	const std::string& path,
+		// 	u32 mesh_idx = 0
+		// );
+		//
+		// std::vector<ResourceHandle<Texture>> load_all_textures(
+		// 	const std::string& path
+		// );
 
 		Model load_model(const std::string& path);
 

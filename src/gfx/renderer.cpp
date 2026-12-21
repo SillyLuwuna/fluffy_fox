@@ -295,7 +295,7 @@ void Renderer::set_camera(const Camera& camera)
 
 void Renderer::draw(
 	const ResourceHandle<Mesh> mesh,
-	const std::shared_ptr<Material> material,
+	const ResourceHandle<Material> material,
 	const Transform& transform,
 	const DrawOpts& /* draw_options */
 )

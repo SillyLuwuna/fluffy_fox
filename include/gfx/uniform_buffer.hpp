@@ -45,6 +45,7 @@ namespace fluffy_fox::gfx
 			buffer_(std::move(other.buffer_)),
 			mapped_memory_(other.mapped_memory_)
 		{
+			other.buffer_ = nullptr;
 			other.mapped_memory_ = nullptr;
 		}
 
@@ -52,6 +53,8 @@ namespace fluffy_fox::gfx
 		{
 			buffer_ = std::move(other.buffer_);
 			mapped_memory_ = other.mapped_memory_;
+
+			other.buffer_ = nullptr;
 			other.mapped_memory_ = nullptr;
 
 			return *this;

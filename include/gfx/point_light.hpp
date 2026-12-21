@@ -10,6 +10,6 @@ namespace fluffy_fox::gfx
 		alignas(16) glm::vec3 pos;
 		alignas(16) glm::vec3 color;
 		glm::float32 intensity;
-		float padding = 0;
+		float radius;
 	};
 }

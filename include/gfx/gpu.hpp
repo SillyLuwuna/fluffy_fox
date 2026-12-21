@@ -120,7 +120,12 @@ namespace fluffy_fox::gfx
 		}
 
 		template <typename T>
-		static GpuBuffer upload(const Device& device, const std::vector<T>& arr, vk::BufferUsageFlags usage)
+		static GpuBuffer upload(
+			const Device& device,
+			const std::vector<T>& arr,
+			vk::BufferUsageFlags usage,
+			vk::PipelineStageFlags2 stage
+		)
 		{
 			vk::DeviceSize buffer_size = sizeof(T) * arr.size();
 
@@ -141,15 +146,17 @@ namespace fluffy_fox::gfx
 			void* data_staging = staging_buffer.memory.mapMemory(0, buffer_size);
 			memcpy(data_staging, arr.data(), buffer_size);
 			staging_buffer.memory.unmapMemory();
-			// eHostCoherent guarantees after this point that the data is actually there.
-			// Could also call a function to flush the memory
-			// PERF however eHostCoherent is less performant than explicit flushing
-			// this will be uploaded to the gpu asynchronously, and will be complete as of
-			// the next call to vk::raii::Queue::submit
 
-			SingleTimeCommand single_time_command(device);
-			single_time_command.copy_buffer(dst_buffer, staging_buffer, buffer_size);
-			single_time_command.submit();
+			SingleTimeCommand command(device);
+			command.copy_buffer(dst_buffer, staging_buffer, buffer_size);
+			command.transition_buffer_layout(
+				dst_buffer.buffer,
+				vk::AccessFlagBits2::eTransferWrite,
+				vk::AccessFlagBits2::eShaderStorageRead,
+				vk::PipelineStageFlagBits2::eTransfer,
+				stage
+			);
+			command.submit();
 
 			return dst_buffer;
 		}

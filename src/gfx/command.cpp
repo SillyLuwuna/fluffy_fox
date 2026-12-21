@@ -113,6 +113,34 @@ void Command::transition_image_layout(
 	command_buffer_.pipelineBarrier2(dependency_info);
 }
 
+void Command::transition_buffer_layout(
+	vk::Buffer buffer,
+	vk::AccessFlags2 src_access_mask,
+	vk::AccessFlags2 dst_access_mask,
+	vk::PipelineStageFlags2 src_stage_mask,
+	vk::PipelineStageFlags2 dst_stage_mask
+)
+{
+	vk::BufferMemoryBarrier2 barrier {
+		.srcStageMask = src_stage_mask,
+		.srcAccessMask = src_access_mask,
+		.dstStageMask = dst_stage_mask,
+		.dstAccessMask = dst_access_mask,
+		.srcQueueFamilyIndex = vk::QueueFamilyIgnored,
+		.dstQueueFamilyIndex = vk::QueueFamilyIgnored,
+		.buffer = buffer,
+		.size = vk::WholeSize
+	};
+
+	vk::DependencyInfo dependency_info {
+		.dependencyFlags = {},
+		.bufferMemoryBarrierCount= 1,
+		.pBufferMemoryBarriers = &barrier
+	};
+
+	command_buffer_.pipelineBarrier2(dependency_info);
+}
+
 void Command::generate_mipmaps(GpuImage& image)
 {
 	// TODO cleanup
