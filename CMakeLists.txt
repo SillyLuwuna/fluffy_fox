@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 4.3)
+cmake_minimum_required(VERSION 4.4)
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
@@ -43,7 +43,9 @@ set(GLFW_BUILD_DOCS OFF CACHE BOOL "" FORCE)
 set(GLFW_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 set(GLFW_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
 set(GLFW_INSTALL OFF CACHE BOOL "" FORCE)
-# set(GLFW_BUILD_WAYLAND ON CACHE BOOL "" FORCE)
+set(SLANG_ENABLE_TESTS OFF CACHE BOOL "" FORCE)
+set(SLANG_ENABLE_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(SLANG_SLANG_LLVM_FLAVOR DISABLE CACHE STRING "" FORCE)
 
 set(EVENT__LIBRARY_TYPE "STATIC" CACHE STRING "" FORCE)
 
@@ -59,10 +61,18 @@ target_compile_definitions(${LIB} PRIVATE
 )
 
 # libraries
+
+cmake_diagnostic(PUSH)
+cmake_diagnostic(SET CMD_AUTHOR IGNORE)
+cmake_diagnostic(SET CMD_DEPRECATED IGNORE)
+set(CMAKE_WARN_DEPRECATED OFF)
 add_subdirectory(${THIRD_PARTY_DIR}/glfw)
 add_subdirectory(${THIRD_PARTY_DIR}/spdlog)
 add_subdirectory(${THIRD_PARTY_DIR}/glm)
 add_subdirectory(${THIRD_PARTY_DIR}/fluff)
+add_subdirectory(${THIRD_PARTY_DIR}/slang)
+unset(CMAKE_WARN_DEPRECATED)
+cmake_diagnostic(POP)
 
 add_library(stb INTERFACE)
 target_include_directories(stb INTERFACE ${THIRD_PARTY_DIR}/stb)
@@ -82,32 +92,34 @@ target_link_libraries(${LIB} PUBLIC
 	tinyobjloader
 	tinygltf
 	fluff
+	slang
 )
+
 
 # shaders
 
-function (add_slang_shader_target TARGET)
-	cmake_parse_arguments ("SHADER" "" "" "SOURCES" ${ARGN})
-	set(SHADERS_DIR ${CMAKE_CURRENT_LIST_DIR}/shaders)
-	set(ENTRY_POINTS -entry vert_main -entry frag_main)
-	add_custom_command (
-		OUTPUT ${SHADERS_DIR}
-		COMMAND ${CMAKE_COMMAND} -E make_directory ${SHADERS_DIR}
-	)
-	add_custom_command (
-		OUTPUT ${SHADERS_DIR}/slang.spv
-		COMMAND ${SLANGC_EXECUTABLE} ${SHADER_SOURCES} -target spirv -profile spirv_1_4 -emit-spirv-directly -fvk-use-entrypoint-name ${ENTRY_POINTS} -o slang.spv
-		WORKING_DIRECTORY ${SHADERS_DIR}
-		DEPENDS ${SHADERS_DIR} ${SHADER_SOURCES}
-		COMMENT "Compiling Slang Shaders"
-		VERBATIM
-	)
-	add_custom_target(${TARGET} DEPENDS ${SHADERS_DIR}/slang.spv)
-endfunction()
+# function (add_slang_shader_target TARGET)
+# 	cmake_parse_arguments ("SHADER" "" "" "SOURCES" ${ARGN})
+# 	set(SHADERS_DIR ${CMAKE_CURRENT_LIST_DIR}/shaders)
+# 	set(ENTRY_POINTS -entry vert_main -entry frag_main)
+# 	add_custom_command (
+# 		OUTPUT ${SHADERS_DIR}
+# 		COMMAND ${CMAKE_COMMAND} -E make_directory ${SHADERS_DIR}
+# 	)
+# 	add_custom_command (
+# 		OUTPUT ${SHADERS_DIR}/slang.spv
+# 		COMMAND ${SLANGC_EXECUTABLE} ${SHADER_SOURCES} -target spirv -profile spirv_1_4 -emit-spirv-directly -fvk-use-entrypoint-name ${ENTRY_POINTS} -o slang.spv
+# 		WORKING_DIRECTORY ${SHADERS_DIR}
+# 		DEPENDS ${SHADERS_DIR} ${SHADER_SOURCES}
+# 		COMMENT "Compiling Slang Shaders"
+# 		VERBATIM
+# 	)
+# 	add_custom_target(${TARGET} DEPENDS ${SHADERS_DIR}/slang.spv)
+# endfunction()
 
-file(GLOB_RECURSE SHADER_SLANG_SOURCES CONFIGURE_DEPENDS ${SHADER_DIR}/*.slang)
-add_slang_shader_target(SHADERS SOURCES ${SHADER_SLANG_SOURCES})
-add_dependencies(${LIB} SHADERS)
+# file(GLOB_RECURSE SHADER_SLANG_SOURCES CONFIGURE_DEPENDS ${SHADER_DIR}/*.slang)
+# add_slang_shader_target(SHADERS SOURCES ${SHADER_SLANG_SOURCES})
+# add_dependencies(${LIB} SHADERS)
 
 target_compile_options(${LIB} PRIVATE
 	-Wall
@@ -115,19 +127,6 @@ target_compile_options(${LIB} PRIVATE
 	-Wpedantic
 	-O1
 )
-
-# file(
-# 	COPY ${THIRD_PARTY_DIR}/bgfx/bgfx/src/bgfx_shader.sh
-# 	DESTINATION ${CMAKE_CURRENT_SOURCE_DIR}/${SHADER_DIR}
-# )
-# file(GLOB_RECURSE SHADERS CONFIGURE_DEPENDS ${SHADER_DIR}/*.sc)
-# include(${THIRD_PARTY_DIR}/bgfx/cmake/bgfxToolUtils.cmake)
-# bgfx_compile_shaders(
-# 	TYPE VERTEX
-# 	SHADERS ${SHADER_DIR}/vs_basic.sc
-# 	VARYING_DEF ${CMAKE_CURRENT_SOURCE_DIR}/${SHADER_DIR}/varying.def.sc
-# 	OUTPUT_DIR ${CMAKE_CURRENT_BINARY_DIR}/${SHADER_DIR}
-# )
 
 # executable
 add_executable(${BIN} ${MAIN} ${SHADERS})

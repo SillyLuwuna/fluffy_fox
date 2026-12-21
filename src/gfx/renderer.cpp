@@ -33,7 +33,8 @@ Renderer::Renderer(
 
 Pipeline Renderer::create_pipeline(const Device& device, Swapchain& swapchain) const
 {
-	ResourceHandle<Shader> shader = ResourceManager::instance().load<Shader>( "shaders/slang.spv", {
+	// ResourceHandle<Shader> shader = ResourceManager::instance().load<Shader>("shaders/slang.spv", {
+	ResourceHandle<Shader> shader = ResourceManager::instance().load<Shader>("shaders/shaders.slang", {
 			.device = device,
 			.shader_stage = vk::ShaderStageFlagBits::eAllGraphics
 		}

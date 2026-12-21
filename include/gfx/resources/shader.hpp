@@ -35,6 +35,8 @@ namespace fluffy_fox::gfx
 			return buffer;
 		}
 
+		std::vector<u32> compile_slang(const std::vector<std::string>& files);
+
 	protected:
 		bool do_load() override;
 		void do_unload() override;
