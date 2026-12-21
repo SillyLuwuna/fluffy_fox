@@ -93,7 +93,7 @@ int main()
 	// renderer.set_clear_color({0.00, 0.75, 1.00});
 	renderer.set_clear_color({0.00, 0.00, 0.00});
 
-	const u64 target_fps = 360;
+	const u64 target_fps = 60;
 	float delta_time = 0;
 	const u64 stat_cooldown = 1000000;
 	u64 stat_elapsed_curr = 0;
