@@ -1,4 +1,5 @@
 cmake_minimum_required(VERSION 4.4)
+include(FetchContent)
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
@@ -43,6 +44,8 @@ set(GLFW_BUILD_DOCS OFF CACHE BOOL "" FORCE)
 set(GLFW_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 set(GLFW_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
 set(GLFW_INSTALL OFF CACHE BOOL "" FORCE)
+set(SLANG_ENABLE_GFX OFF CACHE BOOL "" FORCE)
+set(SLANG_ENABLE_SLANG_RHI OFF CACHE BOOL "" FORCE)
 set(SLANG_ENABLE_TESTS OFF CACHE BOOL "" FORCE)
 set(SLANG_ENABLE_EXAMPLES OFF CACHE BOOL "" FORCE)
 set(SLANG_SLANG_LLVM_FLAVOR DISABLE CACHE STRING "" FORCE)
@@ -70,7 +73,6 @@ add_subdirectory(${THIRD_PARTY_DIR}/glfw)
 add_subdirectory(${THIRD_PARTY_DIR}/spdlog)
 add_subdirectory(${THIRD_PARTY_DIR}/glm)
 add_subdirectory(${THIRD_PARTY_DIR}/fluff)
-add_subdirectory(${THIRD_PARTY_DIR}/slang)
 unset(CMAKE_WARN_DEPRECATED)
 cmake_diagnostic(POP)
 
@@ -83,6 +85,36 @@ target_include_directories(tinyobjloader INTERFACE ${THIRD_PARTY_DIR}/tinyobjloa
 add_library(tinygltf INTERFACE)
 target_include_directories(tinygltf INTERFACE ${THIRD_PARTY_DIR}/tinygltf)
 
+# find_package(slang REQUIRED
+# 	PATHS ${CMAKE_SOURCE_DIR}/${THIRD_PARTY_DIR}/slang_bin
+# 	NO_DEFAULT_PATH
+# )
+set(SLANG_VERSION 2026.24.2)
+if(WIN32)
+    set(SLANG_PLATFORM windows-x86_64)
+elseif(UNIX AND NOT APPLE)
+    set(SLANG_PLATFORM linux-x86_64)
+else()
+    message(FATAL_ERROR "Add the Slang package name for this platform")
+endif()
+
+set(SLANG_NAME slang-${SLANG_VERSION}-${SLANG_PLATFORM})
+set(SLANG_DIR_PATH ${CMAKE_SOURCE_DIR}/${THIRD_PARTY_DIR}/slang_bin)
+
+FetchContent_Declare(slang_bin
+	URL https://github.com/shader-slang/slang/releases/download/v${SLANG_VERSION}/${SLANG_NAME}.zip
+	SOURCE_DIR ${SLANG_DIR_PATH}
+)
+FetchContent_MakeAvailable(slang_bin)
+
+find_package(slang REQUIRED PATHS ${SLANG_DIR_PATH} NO_DEFAULT_PATH)
+
+if(WIN32) # does this even work?
+    add_custom_command(TARGET your_app POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_directory
+            ${SLANG_DIR_PATH}/bin $<TARGET_FILE_DIR:your_app>)
+endif()
+
 target_link_libraries(${LIB} PUBLIC
 	pthread
 	Vulkan::Vulkan
@@ -92,7 +124,7 @@ target_link_libraries(${LIB} PUBLIC
 	tinyobjloader
 	tinygltf
 	fluff
-	slang
+	slang::slang
 )
 
 
