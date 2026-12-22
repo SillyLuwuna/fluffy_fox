@@ -1,10 +1,10 @@
 #pragma once
 
-#include "gfx/gpu_buffer.hpp"
+#include "gfx/gpu/gpu_buffer.hpp"
 #define VULKAN_HPP_NO_STRUCT_CONSTRUCTORS
 #include <vulkan/vulkan_raii.hpp>
 #include <glm/glm.hpp>
-#include "gfx/gpu.hpp"
+#include "gfx/gpu/gpu.hpp"
 
 #include <fluff/types.hpp>
 using namespace fluff::types;

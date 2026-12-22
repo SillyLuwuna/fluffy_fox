@@ -1,5 +1,5 @@
 #include "gfx/resources/mesh.hpp"
-#include "gfx/gpu.hpp"
+#include "gfx/gpu/gpu.hpp"
 #include "core/log.hpp"
 
 using namespace fluffy_fox::gfx;

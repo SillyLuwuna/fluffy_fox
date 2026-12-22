@@ -1,5 +1,5 @@
 #include "gfx/resources/texture.hpp"
-#include "gfx/gpu.hpp"
+#include "gfx/gpu/gpu.hpp"
 #include <cmath>
 
 using namespace fluffy_fox::gfx;

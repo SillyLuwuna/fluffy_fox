@@ -1,7 +1,7 @@
 #pragma once
 
-#include "gfx/gpu_buffer.hpp"
-#include "gfx/gpu_image.hpp"
+#include "gfx/gpu/gpu_buffer.hpp"
+#include "gfx/gpu/gpu_image.hpp"
 #include "gfx/device.hpp"
 #include "gfx/resources/image.hpp"
 #include "gfx/single_time_command.hpp"
@@ -161,7 +161,11 @@ namespace fluffy_fox::gfx
 			return dst_buffer;
 		}
 
-		static GpuImage upload_image(const Device& device, const Image& image, u32 mip_levels = 1)
+		static GpuImage upload_image(
+			const Device& device,
+			const Image& image,
+			u32 mip_levels = 1
+		)
 		{
 			GpuBuffer staging = create_buffer(
 				device,

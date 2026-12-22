@@ -1,8 +1,8 @@
 #pragma once
 
 #include "gfx/device.hpp"
-#include "gfx/gpu_buffer.hpp"
-#include "gfx/gpu_image.hpp"
+#include "gfx/gpu/gpu_buffer.hpp"
+#include "gfx/gpu/gpu_image.hpp"
 
 #define VULKAN_HPP_NO_STRUCT_CONSTRUCTORS
 #include <vulkan/vulkan_raii.hpp>

@@ -3,7 +3,7 @@
 #include <glm/glm.hpp>
 #include "engine/resource_handle.hpp"
 #include "gfx/device.hpp"
-#include "gfx/gpu_image.hpp"
+#include "gfx/gpu/gpu_image.hpp"
 #include "gfx/resources/gltf_file.hpp"
 #include "gfx/resources/image.hpp"
 #include <vulkan/vulkan.hpp>

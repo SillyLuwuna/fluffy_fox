@@ -1,9 +1,9 @@
 #pragma once
 
-#include "gfx/local_storage_buffer.hpp"
+#include "gfx/buffers/local_storage_buffer.hpp"
 #include "gfx/resources/texture.hpp"
-#include "gfx/storage_buffer.hpp"
-#include "gfx/uniform_buffer.hpp"
+#include "gfx/buffers/storage_buffer.hpp"
+#include "gfx/buffers/uniform_buffer.hpp"
 #include <deque>
 #define VULKAN_HPP_NO_STRUCT_CONSTRUCTORS
 #include <vulkan/vulkan_raii.hpp>

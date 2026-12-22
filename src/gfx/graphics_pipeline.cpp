@@ -1,4 +1,4 @@
-#include "gfx/pipeline.hpp"
+#include "gfx/graphics_pipeline.hpp"
 #include "core/log.hpp"
 
 #include "gfx/vertex.hpp"

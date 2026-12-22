@@ -1,7 +1,7 @@
 #pragma once
 
 #include "gfx/device.hpp"
-#include "gfx/gpu_image.hpp"
+#include "gfx/gpu/gpu_image.hpp"
 #include "gfx/window.hpp"
 
 #define VULKAN_HPP_NO_STRUCT_CONSTRUCTORS

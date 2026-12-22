@@ -1,7 +1,7 @@
 #include "gfx/swapchain.hpp"
 
 #include "gfx/vulkan_image.hpp"
-#include "gfx/gpu.hpp"
+#include "gfx/gpu/gpu.hpp"
 
 using namespace fluffy_fox::gfx;
 

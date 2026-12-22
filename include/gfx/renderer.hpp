@@ -5,15 +5,15 @@
 #include "gfx/resources/material.hpp"
 #include "gfx/resources/mesh.hpp"
 #include "gfx/transform.hpp"
-#include "gfx/uniform_buffer.hpp"
+#include "gfx/buffers/uniform_buffer.hpp"
 #include "gfx/window.hpp"
 #include "gfx/command.hpp"
 #include "gfx/instance.hpp"
-#include "gfx/pipeline.hpp"
+#include "gfx/graphics_pipeline.hpp"
 #include "gfx/swapchain.hpp"
 #include "gfx/resources/model.hpp"
 #include "gfx/point_light.hpp"
-#include "gfx/storage_buffer.hpp"
+#include "gfx/buffers/storage_buffer.hpp"
 #define VULKAN_HPP_NO_STRUCT_CONSTRUCTORS
 #include <vulkan/vulkan_raii.hpp>
 

@@ -9,6 +9,7 @@ using namespace fluff::types;
 
 namespace fluffy_fox::gfx
 {
+	// TODO could be merged into one class with DescriptorAllocator / DescriptorWriter
 	class DescriptorAllocator
 	{
 	private:
