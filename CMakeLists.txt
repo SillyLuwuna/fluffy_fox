@@ -87,10 +87,15 @@ target_include_directories(tinyobjloader INTERFACE ${THIRD_PARTY_DIR}/tinyobjloa
 add_library(tinygltf INTERFACE)
 target_include_directories(tinygltf INTERFACE ${THIRD_PARTY_DIR}/tinygltf)
 
-# find_package(slang REQUIRED
-# 	PATHS ${CMAKE_SOURCE_DIR}/${THIRD_PARTY_DIR}/slang_bin
-# 	NO_DEFAULT_PATH
-# )
+add_library(spirv_reflect INTERFACE
+	${THIRD_PARTY_DIR}/spirv_reflect/spirv_reflect.c
+	${THIRD_PARTY_DIR}/spirv_reflect/spirv_reflect.h
+)
+target_include_directories(spirv_reflect INTERFACE ${THIRD_PARTY_DIR}/spirv_reflect)
+# add definitions for spirv
+target_compile_definitions(spirv_reflect INTERFACE SPIRV_REFLECT_USE_SYSTEM_SPIRV_H)
+target_include_directories(spirv_reflect INTERFACE ${THIRD_PARTY_DIR}/spirv_headers/include)
+
 set(SLANG_VERSION 2026.24.2)
 if(WIN32)
     set(SLANG_PLATFORM windows-x86_64)
@@ -129,6 +134,7 @@ target_link_libraries(${LIB} PUBLIC
 	slang::slang
 	freetype
 	harfbuzz
+	spirv_reflect
 )
 
 

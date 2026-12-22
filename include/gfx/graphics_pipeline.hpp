@@ -13,7 +13,7 @@ using namespace fluff::types;
 
 namespace fluffy_fox::gfx
 {
-	class Pipeline
+	class GraphicsPipeline
 	{
 	private:
 		vk::raii::DescriptorSetLayout global_set_layout_;
@@ -67,7 +67,7 @@ namespace fluffy_fox::gfx
 		) const;
 
 	public:
-		Pipeline(
+		GraphicsPipeline(
 			const Device& device,
 			ResourceHandle<Shader>& shader,
 			const Swapchain& swapchain

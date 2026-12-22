@@ -24,3 +24,6 @@
 	path = third_party/freetype
 	url = https://github.com/freetype/freetype.git
 	shallow = true
+[submodule "third_party/spirv_headers"]
+	path = third_party/spirv_headers
+	url = https://github.com/KhronosGroup/SPIRV-Headers.git

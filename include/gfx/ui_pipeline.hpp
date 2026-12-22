@@ -16,12 +16,11 @@ namespace fluffy_fox::gfx
 	class Pipeline
 	{
 	private:
-		vk::raii::DescriptorSetLayout global_set_layout_;
-		vk::raii::DescriptorSetLayout material_set_layout_;
+		std::vector<vk::raii::DescriptorSetLayout> descriptor_set_layouts_;
 		vk::raii::PipelineLayout pipeline_layout_;
 		vk::raii::Pipeline pipeline_;
 
-		static vk::raii::DescriptorSetLayout create_descriptor_set_layout(
+		static std::vector<vk::raii::DescriptorSetLayout> create_descriptor_set_layouts(
 			const Device& device,
 			const std::vector<vk::DescriptorSetLayoutBinding>& bindings
 		);
@@ -77,7 +76,6 @@ namespace fluffy_fox::gfx
 		static std::vector<vk::DescriptorSetLayoutBinding> global_bindings(); // PERF creates a vector each time
 		static std::vector<vk::DescriptorSetLayoutBinding> material_bindings();
 		inline const vk::raii::DescriptorSetLayout& global_set_layout() const { return global_set_layout_; }
-		inline const vk::raii::DescriptorSetLayout& material_set_layout() const { return material_set_layout_; }
 
 		inline const vk::raii::PipelineLayout& layout() const { return pipeline_layout_; }
 		inline const vk::raii::Pipeline& pipeline() const { return pipeline_; }

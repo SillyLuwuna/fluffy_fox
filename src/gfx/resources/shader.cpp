@@ -1,5 +1,7 @@
 #include "gfx/resources/shader.hpp"
+#include <expected>
 #include <filesystem>
+#include <ranges>
 #include <slang.h>
 
 #include "core/log.hpp"
@@ -20,6 +22,7 @@ Shader::Shader(const std::string& id, const Params& params) :
 
 bool Shader::do_load()
 {
+	// TODO load compiled shaders depending on file extension
 	// std::vector<char> shader_code = read_file(path());
 	// if (shader_code.empty()) return false;
 
@@ -161,4 +164,84 @@ std::vector<u32> Shader::compile_slang(const std::vector<std::string>& files)
 
 	const u32* words = static_cast<const u32*>(code->getBufferPointer());
 	return { words, words + (code->getBufferSize() / sizeof(u32)) };
+}
+
+bool Shader::spv_check(SpvReflectResult result)
+{
+	if (result != SPV_REFLECT_RESULT_SUCCESS)
+	{
+		log::error("Shader: SPIRV-Reflect error: " + std::to_string(result));
+	}
+	return result == SPV_REFLECT_RESULT_SUCCESS;
+}
+
+template <class T, class F>
+std::optional<std::vector<T*>> Shader::enumerate(
+	F function,
+	const SpvReflectShaderModule& module,
+	const char* entry
+)
+{
+	u32 n = 0;
+	if (!check(function(&module, entry, &n, nullptr))) return std::nullopt;
+
+	std::vector<T*> result(n);
+	if (!check(function(&module, entry, &n, nullptr))) return std::nullopt;
+
+	return result;
+
+}
+
+std::optional<std::string> Shader::find_entry(
+	const SpvReflectShaderModule& module,
+	const ShaderStage& stage
+)
+{
+	std::string found;
+	i32 matches = 0;
+	for (u32 i = 0; i < module.entry_point_count; i++)
+	{
+		const SpvReflectEntryPoint& entry_point = module.entry_points[i];
+
+		if (static_cast<vk::ShaderStageFlagBits>(entry_point.shader_stage) != stage.stage) continue;
+		if (!stage.entry_point.empty() && stage.entry_point != entry_point.name) continue;
+
+		found = entry_point.name;
+		matches++;
+	}
+
+	if (matches != 1)
+	{
+		log::error("Shader: entry point missing or ambiguous: " + stage.entry_point);
+		return std::nullopt;
+	}
+
+	return found;
+}
+
+bool Shader::reflect_vertex_inputs(
+	const SpvReflectShaderModule& module,
+	const char* entry,
+	ShaderReflection& out
+)
+{
+	std::optional<std::vector<SpvReflectInterfaceVariable *>> inputs = enumerate<SpvReflectInterfaceVariable>(
+		spvReflectEnumerateEntryPointInputVariables,
+		module,
+		entry
+	);
+
+	if (!inputs) return false;
+
+	std::erase_if(*inputs, [](auto* v) {
+		return v->decoration_flags & SPV_REFLECT_DECORATION_BUILT_IN;
+	});
+	std::ranges::sort(*inputs, {}, [](auto* v) { return v->location; });
+
+	return true;
+}
+
+ShaderReflection Shader::reflect(std::span<const ShaderStage> stages)
+{
+
 }
