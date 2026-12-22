@@ -73,6 +73,8 @@ add_subdirectory(${THIRD_PARTY_DIR}/glfw)
 add_subdirectory(${THIRD_PARTY_DIR}/spdlog)
 add_subdirectory(${THIRD_PARTY_DIR}/glm)
 add_subdirectory(${THIRD_PARTY_DIR}/fluff)
+add_subdirectory(${THIRD_PARTY_DIR}/freetype)
+add_subdirectory(${THIRD_PARTY_DIR}/harfbuzz)
 unset(CMAKE_WARN_DEPRECATED)
 cmake_diagnostic(POP)
 
@@ -125,6 +127,8 @@ target_link_libraries(${LIB} PUBLIC
 	tinygltf
 	fluff
 	slang::slang
+	freetype
+	harfbuzz
 )
 
 

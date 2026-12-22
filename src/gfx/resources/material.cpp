@@ -99,8 +99,6 @@ bool Material::do_load()
 
 	const float roughness = material.pbr_metallic_roughness.roughness_factor;
 	const float metallic = material.pbr_metallic_roughness.metallic_factor;
-	log::warn(std::to_string(roughness));
-	log::warn(std::to_string(metallic));
 	shader_material_.emplace(
 		device_,
 		std::vector<ShaderMaterial>{{
