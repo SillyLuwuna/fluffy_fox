@@ -87,14 +87,14 @@ target_include_directories(tinyobjloader INTERFACE ${THIRD_PARTY_DIR}/tinyobjloa
 add_library(tinygltf INTERFACE)
 target_include_directories(tinygltf INTERFACE ${THIRD_PARTY_DIR}/tinygltf)
 
-add_library(spirv_reflect INTERFACE
+add_library(spirv_reflect STATIC
 	${THIRD_PARTY_DIR}/spirv_reflect/spirv_reflect.c
 	${THIRD_PARTY_DIR}/spirv_reflect/spirv_reflect.h
 )
-target_include_directories(spirv_reflect INTERFACE ${THIRD_PARTY_DIR}/spirv_reflect)
+target_include_directories(spirv_reflect PUBLIC ${THIRD_PARTY_DIR}/spirv_reflect)
 # add definitions for spirv
-target_compile_definitions(spirv_reflect INTERFACE SPIRV_REFLECT_USE_SYSTEM_SPIRV_H)
-target_include_directories(spirv_reflect INTERFACE ${THIRD_PARTY_DIR}/spirv_headers/include)
+target_compile_definitions(spirv_reflect PUBLIC SPIRV_REFLECT_USE_SYSTEM_SPIRV_H)
+target_include_directories(spirv_reflect PRIVATE ${THIRD_PARTY_DIR}/spirv_headers/include)
 
 set(SLANG_VERSION 2026.24.2)
 if(WIN32)

@@ -53,6 +53,8 @@ bool Shader::do_load()
 
 	shader_module_ = vk::raii::ShaderModule(device_.logical(), create_info);
 
+	log::info("Shader loaded");
+
 	return true;
 }
 
@@ -186,7 +188,7 @@ std::optional<std::vector<T*>> Shader::enumerate(
 	if (!spv_check(function(&module, entry, &n, nullptr))) return std::nullopt;
 
 	std::vector<T*> result(n);
-	if (!spv_check(function(&module, entry, &n, nullptr))) return std::nullopt;
+	if (!spv_check(function(&module, entry, &n, result.data()))) return std::nullopt;
 
 	return result;
 
@@ -329,8 +331,22 @@ bool Shader::reflect_vertex_inputs(
 	return true;
 }
 
+vk::raii::DescriptorSetLayout Shader::create_descriptor_set_layout(
+	const std::vector<vk::DescriptorSetLayoutBinding>& bindings
+) const
+{
+	vk::DescriptorSetLayoutCreateInfo layout_info {
+		.bindingCount = static_cast<u32>(bindings.size()),
+		.pBindings = bindings.data()
+	};
+
+	return vk::raii::DescriptorSetLayout(device_.logical(), layout_info);
+}
+
 // TODO cleanup
-std::optional<ShaderDescription> Shader::reflect(std::span<const ShaderSource> stages)
+std::optional<ShaderDescription> Shader::reflect(
+	std::span<const ShaderSource> stages
+) const
 {
 	ShaderDescription result;
 	std::map<u32, std::map<u32, vk::DescriptorSetLayoutBinding>> sets;
@@ -340,6 +356,7 @@ std::optional<ShaderDescription> Shader::reflect(std::span<const ShaderSource> s
 
 	for (const ShaderSource& src : stages)
 	{
+		log::info("owo");
 		SpvModule module(src.code);
 		const std::optional<std::string> entry = find_entry(module.module, src);
 		if (!entry) return std::nullopt;
@@ -348,6 +365,7 @@ std::optional<ShaderDescription> Shader::reflect(std::span<const ShaderSource> s
 			.name = *entry
 		});
 
+		log::info("ewe");
 		auto bindings = enumerate<SpvReflectDescriptorBinding>(
 			spvReflectEnumerateEntryPointDescriptorBindings,
 			module.module,
@@ -355,14 +373,19 @@ std::optional<ShaderDescription> Shader::reflect(std::span<const ShaderSource> s
 		);
 		if (!bindings) return std::nullopt;
 
+		log::info("uwu");
+		log::info(std::to_string(bindings->size()));
 		for (SpvReflectDescriptorBinding* binding : *bindings)
 		{
 			// TODO what does a binding count of 0 mean?
+			log::info(std::to_string(binding->count));
+			log::info("uwu0");
 			if (binding->count == 0)
 			{
 				log::error("Shader: runtime-sized descriptor arrays need a manual count");
 				return std::nullopt;
 			}
+			log::info("uwu1");
 			vk::DescriptorType type = static_cast<vk::DescriptorType>(binding->descriptor_type);
 			auto [it, added] = sets[binding->set].try_emplace(
 				binding->binding,
@@ -374,6 +397,7 @@ std::optional<ShaderDescription> Shader::reflect(std::span<const ShaderSource> s
 				}
 			);
 
+			log::info("uwu2");
 			vk::DescriptorSetLayoutBinding& merged = it->second;
 			if (!added && (merged.descriptorType != type || merged.descriptorCount != binding->count))
 			{
@@ -384,10 +408,12 @@ std::optional<ShaderDescription> Shader::reflect(std::span<const ShaderSource> s
 				);
 				return std::nullopt;
 			}
+			log::info("uwu3");
 
 			merged.stageFlags |= src.entry_point.stage;
 		}
 
+		log::info("qwq");
 		auto push_constant_blocks = enumerate<SpvReflectBlockVariable>(
 			spvReflectEnumerateEntryPointPushConstantBlocks,
 			module.module,
@@ -395,6 +421,7 @@ std::optional<ShaderDescription> Shader::reflect(std::span<const ShaderSource> s
 		);
 		if (!push_constant_blocks) return std::nullopt;
 
+		log::info("awa");
 		for (SpvReflectBlockVariable* block : *push_constant_blocks)
 		{
 			for (u32 i = 0; i < block->member_count; i++)
@@ -406,6 +433,7 @@ std::optional<ShaderDescription> Shader::reflect(std::span<const ShaderSource> s
 			}
 		}
 
+		log::info("lwl");
 		if (src.entry_point.stage == vk::ShaderStageFlagBits::eVertex)
 		{
 			if (!reflect_vertex_inputs(module.module, entry->c_str(), result))
@@ -418,14 +446,18 @@ std::optional<ShaderDescription> Shader::reflect(std::span<const ShaderSource> s
 	if (!sets.empty())
 	{
 		u32 set_count = sets.rbegin()->first + 1;
-		result.descriptor_sets.resize(set_count);
+		result.descriptor_set_bindings.resize(set_count);
+		result.descriptor_sets.reserve(set_count);
 
 		for (auto& [set, bindings] : sets)
 		{
 			for (auto& [index, binding] : bindings)
 			{
-				result.descriptor_sets[set].push_back(binding);
+				result.descriptor_set_bindings[set].push_back(binding);
 			}
+			result.descriptor_sets.emplace_back(
+				create_descriptor_set_layout(result.descriptor_set_bindings[set])
+			);
 		}
 	}
 

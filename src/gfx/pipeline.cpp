@@ -1,7 +1,5 @@
-#include "gfx/ui_pipeline.hpp"
+#include "gfx/pipeline.hpp"
 #include "core/log.hpp"
-
-#include "gfx/vertex.hpp"
 
 using namespace fluffy_fox;
 using namespace fluffy_fox::gfx;
@@ -21,20 +19,15 @@ vk::raii::PipelineLayout Pipeline::create_pipeline_layout(
 	const Shader& shader
 )
 {
-	const ShaderDescription shader_desc = shader.description();
+	const ShaderDescription& shader_desc = shader.description();
 
-	const std::vector<vk::raii::DescriptorSetLayout> set_layouts = shader_desc.descriptor_sets
-		| std::views::transform([&](const auto& bindings) {
-			return create_descriptor_set_layout(device, bindings);
-		}) | std::ranges::to<std::vector>();
-
-	const std::vector<vk::DescriptorSetLayout> set_layout_handles = set_layouts
+	const std::vector<vk::DescriptorSetLayout> set_layout_handles = shader_desc.descriptor_sets
 		| std::views::transform([](const auto& layout) { return *layout; })
 		| std::ranges::to<std::vector>();
 
 	bool has_push_constants = shader_desc.push_constants.has_value();
 	vk::PipelineLayoutCreateInfo pipeline_layout_info {
-		.setLayoutCount = static_cast<u32>(set_layouts.size()),
+		.setLayoutCount = static_cast<u32>(set_layout_handles.size()),
 		.pSetLayouts = set_layout_handles.data(),
 		.pushConstantRangeCount = has_push_constants ? 1u : 0u,
 		.pPushConstantRanges = has_push_constants ? &*shader_desc.push_constants : nullptr
@@ -289,6 +282,6 @@ vk::PipelineRenderingCreateInfo Pipeline::get_pipeline_rendering_create_info(
 	return {
 		.colorAttachmentCount = 1,
 		.pColorAttachmentFormats = &swapchain.surface_format().format,
-		.depthAttachmentFormat = depth_testing_enabled ? device.depth_format() : vk::Format::eUndefined;
+		.depthAttachmentFormat = depth_testing_enabled ? device.depth_format() : vk::Format::eUndefined
 	};
 }

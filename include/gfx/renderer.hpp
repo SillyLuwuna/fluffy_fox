@@ -9,7 +9,8 @@
 #include "gfx/window.hpp"
 #include "gfx/command.hpp"
 #include "gfx/instance.hpp"
-#include "gfx/graphics_pipeline.hpp"
+// #include "gfx/graphics_pipeline.hpp"
+#include "gfx/pipeline.hpp"
 #include "gfx/swapchain.hpp"
 #include "gfx/resources/model.hpp"
 #include "gfx/point_light.hpp"
@@ -54,7 +55,9 @@ namespace fluffy_fox::gfx
 	class Renderer
 	{
 	private:
-		static const u32 max_lights = 16;
+		static constexpr u32 max_lights = 16;
+		static constexpr u32 global_set = 0;
+		static constexpr u32 material_set = 1;
 
 		u8 frames_in_flight_;
 		u8 curr_frame_;
@@ -64,7 +67,8 @@ namespace fluffy_fox::gfx
 		vk::raii::SurfaceKHR surface_;
 		Device device_;
 		Swapchain swapchain_;
-		Pipeline pipeline_;
+		ResourceHandle<Shader> gfx_shader_;
+		Pipeline gfx_pipeline_;
 
 		DescriptorAllocator global_allocator_;
 		DescriptorAllocator material_allocator_;
@@ -80,7 +84,14 @@ namespace fluffy_fox::gfx
 
 		bool framebuffer_resized_;
 
-		Pipeline create_pipeline(const Device& device, Swapchain& swapchain) const;
+		static ResourceHandle<Shader> create_gfx_shader(const Device& device);
+
+		static Pipeline create_gfx_pipeline(
+			const Device& device,
+			const Swapchain& swapchain,
+			ResourceHandle<Shader> shader
+		);
+
 		std::vector<FrameData> create_frames(u8 count);
 		std::vector<Command> create_commands(const Device& device, u8 max_frames_in_flight) const;
 		std::vector<vk::raii::Semaphore> create_present_complete_semaphores(const Device& device, u8 max_frames_in_flight);

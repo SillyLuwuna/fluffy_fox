@@ -25,7 +25,8 @@ namespace fluffy_fox::gfx
 
 	struct ShaderDescription
 	{
-		std::vector<std::vector<vk::DescriptorSetLayoutBinding>> descriptor_sets;
+		std::vector<std::vector<vk::DescriptorSetLayoutBinding>> descriptor_set_bindings;
+		std::vector<vk::raii::DescriptorSetLayout> descriptor_sets;
 		std::optional<vk::PushConstantRange> push_constants;
 		std::vector<ShaderEntryPoint> entry_points;
 		vk::VertexInputBindingDescription vertex_binding;
@@ -103,9 +104,13 @@ namespace fluffy_fox::gfx
 			return buffer;
 		}
 
+		vk::raii::DescriptorSetLayout create_descriptor_set_layout(
+			const std::vector<vk::DescriptorSetLayoutBinding>& bindings
+		) const;
+
 		std::vector<u32> compile_slang(const std::vector<std::string>& files);
 
-		static std::optional<ShaderDescription> reflect(std::span<const ShaderSource> src);
+		std::optional<ShaderDescription> reflect(std::span<const ShaderSource> src) const;
 
 
 	protected:

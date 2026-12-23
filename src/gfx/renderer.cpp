@@ -3,9 +3,9 @@
 #include "gfx/device.hpp"
 #include "core/log.hpp"
 
+using namespace fluffy_fox;
 using namespace fluffy_fox::gfx;
 
-// TODO device is singleton but instance isn't!? wrong.
 Renderer::Renderer(
 	Window& window,
 	const std::string& app_name,
@@ -20,29 +20,71 @@ Renderer::Renderer(
 	surface_(window.create_surface(instance_)),
 	device_(instance_, surface_),
 	swapchain_(device_, window_, surface_),
-	pipeline_(create_pipeline(device_, swapchain_)),
-	global_allocator_(device_, pipeline_.global_set_layout(), pipeline_.global_bindings(), frames_in_flight),
-	material_allocator_(device_, pipeline_.material_set_layout(), pipeline_.material_bindings()),
+	gfx_shader_(create_gfx_shader(device_)),
+	gfx_pipeline_(create_gfx_pipeline(device_, swapchain_, gfx_shader_)),
+	global_allocator_(
+		device_,
+		gfx_shader_->description().descriptor_sets[global_set],
+		gfx_shader_->description().descriptor_set_bindings[global_set],
+		frames_in_flight
+	),
+	material_allocator_(
+		device_,
+		gfx_shader_->description().descriptor_sets[material_set],
+		gfx_shader_->description().descriptor_set_bindings[material_set],
+		frames_in_flight
+	),
 	frames_(create_frames(frames_in_flight)),
-	render_finished_semaphores_(create_render_finished_semaphores(device_, swapchain_.images().size())),
+	render_finished_semaphores_(create_render_finished_semaphores(
+		device_,
+		swapchain_.images().size()
+	)),
 	clear_color_(0, 0, 0),
 	framebuffer_resized_(false)
 {
 	set_window_settings();
 }
 
-Pipeline Renderer::create_pipeline(const Device& device, Swapchain& swapchain) const
+ResourceHandle<Shader> Renderer::create_gfx_shader(const Device& device)
 {
-	// ResourceHandle<Shader> shader = ResourceManager::instance().load<Shader>("shaders/slang.spv", {
 	ResourceHandle<Shader> shader = ResourceManager::instance().load<Shader>("shaders/shaders.slang", {
-			.device = device,
-			.shader_stage = vk::ShaderStageFlagBits::eAllGraphics
+		.device = device,
+		.shader_stage = vk::ShaderStageFlagBits::eAllGraphics,
+		.entry_points = {
+			{
+				.stage = vk::ShaderStageFlagBits::eVertex,
+				.name = "vert_main"
+			},
+			{
+				.stage = vk::ShaderStageFlagBits::eFragment,
+				.name = "frag_main"
+			},
 		}
-	);
+	});
 
 	if (!shader) log::fatal("Pipeline: could not get shader.");
+	
+	return shader;
+}
 
-	return Pipeline(device, shader, swapchain);
+Pipeline Renderer::create_gfx_pipeline(
+	const Device& device,
+	const Swapchain& swapchain,
+	ResourceHandle<Shader> shader
+)
+{
+	PipelineOpts opts {
+		.depth_testing = true,
+		.multisampling = true,
+		.color_blending_mode = ColorBlendingMode::Transparent,
+		.cull_mode = CullMode::Back,
+		.polygon_mode = PolygonMode::Fill,
+		.front_face = FrontFace::CounterClockwise,
+		.mesh_topology = MeshTopology::Triangles,
+		.line_width = 1.0
+	};
+
+	return Pipeline(device, swapchain, std::move(shader), opts);
 }
 
 std::vector<FrameData> Renderer::create_frames(u8 count)
@@ -187,7 +229,7 @@ void Renderer::record_command_buffer(u64 image_index)
 	};
 
 	cmd_bfr.beginRendering(gfx_info);
-	cmd_bfr.bindPipeline(vk::PipelineBindPoint::eGraphics, *pipeline_.pipeline());
+	cmd_bfr.bindPipeline(vk::PipelineBindPoint::eGraphics, *gfx_pipeline_.pipeline());
 
 	vk::Viewport viewport {
 		.x = 0.0f,
@@ -210,8 +252,8 @@ void Renderer::record_command_buffer(u64 image_index)
 
 	cmd_bfr.bindDescriptorSets( // PERF no need to bind this a second time if nothing changed
 		vk::PipelineBindPoint::eGraphics,
-		pipeline_.layout(),
-		0, // set 0
+		gfx_pipeline_.layout(),
+		global_set,
 		frame.global_set,
 		nullptr
 	);
@@ -222,16 +264,16 @@ void Renderer::record_command_buffer(u64 image_index)
 		const Material& material = *draw.material;
 
 		cmd_bfr.pushConstants<glm::mat4>(
-			pipeline_.layout(),
+			gfx_pipeline_.layout(),
 			vk::ShaderStageFlagBits::eVertex,
-			0,
+			global_set,
 			draw.model
 		);
 
 		cmd_bfr.bindDescriptorSets(
 			vk::PipelineBindPoint::eGraphics,
-			pipeline_.layout(),
-			1, // set 1
+			gfx_pipeline_.layout(),
+			material_set,
 			material.descriptor_set(curr_frame_),
 			nullptr
 		);

@@ -68,8 +68,6 @@ namespace fluffy_fox::gfx
 		vk::raii::PipelineLayout pipeline_layout_;
 		vk::raii::Pipeline pipeline_;
 
-		std::vector<vk::DescriptorSetLayoutBinding> get_descriptor_set_layout_bindings() const;
-
 		static vk::raii::PipelineLayout create_pipeline_layout(
 			const Device& device,
 			const Shader& shader
@@ -143,10 +141,6 @@ namespace fluffy_fox::gfx
 			ResourceHandle<Shader> shader,
 			const PipelineOpts& opts = {}
 		);
-
-		static std::vector<vk::DescriptorSetLayoutBinding> global_bindings(); // PERF creates a vector each time
-		static std::vector<vk::DescriptorSetLayoutBinding> material_bindings();
-		inline const vk::raii::DescriptorSetLayout& global_set_layout() const { return global_set_layout_; }
 
 		inline const vk::raii::PipelineLayout& layout() const { return pipeline_layout_; }
 		inline const vk::raii::Pipeline& pipeline() const { return pipeline_; }
