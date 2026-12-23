@@ -11,19 +11,24 @@
 
 namespace fluffy_fox::gfx
 {
-	struct ShaderStage
+	struct ShaderEntryPoint
 	{
-		const std::vector<u32>& code;
 		vk::ShaderStageFlagBits stage;
-		std::string entry_point;
+		std::string name;
 	};
 
-	struct ShaderReflection
+	struct ShaderSource
+	{
+		const std::vector<u32>& code;
+		ShaderEntryPoint entry_point;
+	};
+
+	struct ShaderDescription
 	{
 		std::vector<std::vector<vk::DescriptorSetLayoutBinding>> descriptor_sets;
 		std::optional<vk::PushConstantRange> push_constants;
-		std::vector<std::string> entry_points;
-		std::optional<vk::VertexInputBindingDescription> vertex_binding;
+		std::vector<ShaderEntryPoint> entry_points;
+		vk::VertexInputBindingDescription vertex_binding;
 		std::vector<vk::VertexInputAttributeDescription> vertex_attributes;
 	};
 
@@ -41,13 +46,13 @@ namespace fluffy_fox::gfx
 
 		static std::optional<std::string> find_entry(
 			const SpvReflectShaderModule& module,
-			const ShaderStage& stage
+			const ShaderSource& src
 		);
 
 		static bool reflect_vertex_inputs(
 			const SpvReflectShaderModule& module,
 			const char* entry,
-			ShaderReflection& out
+			ShaderDescription& out
 		);
 
 		struct SpvModule
@@ -75,10 +80,10 @@ namespace fluffy_fox::gfx
 
 	private:
 		const Device& device_;
-		vk::raii::ShaderModule shader_module_;
-		vk::ShaderStageFlagBits stage_;
+		std::vector<ShaderEntryPoint> entry_points_;
 
-		ShaderReflection shader_reflection_;
+		vk::raii::ShaderModule shader_module_;
+		ShaderDescription shader_description_;
 
 		// returns empty vector when an error ocurred
 		static std::vector<char> read_file(const std::string& filename)
@@ -100,7 +105,7 @@ namespace fluffy_fox::gfx
 
 		std::vector<u32> compile_slang(const std::vector<std::string>& files);
 
-		static ShaderReflection reflect(std::span<const ShaderStage> stages);
+		static std::optional<ShaderDescription> reflect(std::span<const ShaderSource> src);
 
 
 	protected:
@@ -112,6 +117,7 @@ namespace fluffy_fox::gfx
 		{
 			const Device& device;
 			vk::ShaderStageFlagBits shader_stage;
+			std::vector<ShaderEntryPoint> entry_points;
 
 			std::string key() const { return {}; }
 		};
@@ -119,7 +125,7 @@ namespace fluffy_fox::gfx
 		explicit Shader(const std::string& id, const Params& params);
 		~Shader() override { unload(); }
 
-		const vk::raii::ShaderModule& get_shader_module() const;
-		vk::ShaderStageFlagBits get_stage() const;
+		inline const vk::raii::ShaderModule& module() const { return shader_module_; }
+		inline const ShaderDescription& description() const { return shader_description_; }
 	};
 }
