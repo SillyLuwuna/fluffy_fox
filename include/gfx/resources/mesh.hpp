@@ -5,9 +5,10 @@
 #include "gfx/vertex.hpp"
 #include "gfx/device.hpp"
 #include "gfx/resources/gltf_file.hpp"
-#define VULKAN_HPP_NO_STRUCT_CONSTRUCTORS
 #include <vulkan/vulkan_raii.hpp>
 #include <tiny_gltf_v3.h>
+#define GLM_ENABLE_EXPERIMENTAL
+#include <glm/gtx/hash.hpp>
 
 #include <fluff/types.hpp>
 

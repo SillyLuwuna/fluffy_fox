@@ -4,7 +4,6 @@
 #include "gfx/gpu/gpu_buffer.hpp"
 #include "gfx/gpu/gpu_image.hpp"
 
-#define VULKAN_HPP_NO_STRUCT_CONSTRUCTORS
 #include <vulkan/vulkan_raii.hpp>
 
 #include <fluff/types.hpp>

@@ -3,11 +3,9 @@
 #include "gfx/gpu/gpu_buffer.hpp"
 #include "gfx/gpu/gpu_image.hpp"
 #include "gfx/device.hpp"
-#include "gfx/resources/image.hpp"
+#include "gfx/image.hpp"
 #include "gfx/single_time_command.hpp"
 #include "gfx/vulkan_image.hpp"
-#include <iostream>
-#define VULKAN_HPP_NO_STRUCT_CONSTRUCTORS
 #include <vulkan/vulkan_raii.hpp>
 
 #include <fluff/types.hpp>

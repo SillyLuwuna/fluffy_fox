@@ -5,7 +5,6 @@
 #include "gfx/buffers/storage_buffer.hpp"
 #include "gfx/buffers/uniform_buffer.hpp"
 #include <deque>
-#define VULKAN_HPP_NO_STRUCT_CONSTRUCTORS
 #include <vulkan/vulkan_raii.hpp>
 
 #include <fluff/types.hpp>

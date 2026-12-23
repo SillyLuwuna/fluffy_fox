@@ -5,12 +5,11 @@
 #include "gfx/device.hpp"
 #include "gfx/gpu/gpu_image.hpp"
 #include "gfx/resources/gltf_file.hpp"
-#include "gfx/resources/image.hpp"
+#include "gfx/image.hpp"
 #include <vulkan/vulkan.hpp>
 #include <fluff/types.hpp>
 using namespace fluff::types;
 
-#define VULKAN_HPP_NO_STRUCT_CONSTRUCTORS
 #include <vulkan/vulkan_raii.hpp>
 #include <tiny_gltf_v3.h>
 #include <stb_image.h>

@@ -5,7 +5,6 @@
 #include "gfx/resources/texture.hpp"
 #include "gfx/buffers/uniform_buffer.hpp"
 #include "engine/resource.hpp"
-#define VULKAN_HPP_NO_STRUCT_CONSTRUCTORS
 #include <vulkan/vulkan_raii.hpp>
 #include <tiny_gltf_v3.h>
 

@@ -63,6 +63,10 @@ target_compile_definitions(${LIB} PRIVATE
 	GLFW_INCLUDE_VULKAN=1
 )
 
+target_compile_definitions(${LIB} PUBLIC
+	VULKAN_HPP_NO_STRUCT_CONSTRUCTORS=1
+)
+
 # libraries
 
 cmake_diagnostic(PUSH)

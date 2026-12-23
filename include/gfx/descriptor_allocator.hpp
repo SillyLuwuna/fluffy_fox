@@ -1,7 +1,6 @@
 #pragma once
 
 #include "gfx/device.hpp"
-#define VULKAN_HPP_NO_STRUCT_CONSTRUCTORS
 #include <vulkan/vulkan_raii.hpp>
 
 #include <fluff/types.hpp>

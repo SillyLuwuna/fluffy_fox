@@ -4,7 +4,6 @@
 #include "input/input_data.hpp"
 #include "input/cursor_mode.hpp"
 #include <fluff/events.hpp>
-#define VULKAN_HPP_NO_STRUCT_CONSTRUCTORS
 #include <vulkan/vulkan_raii.hpp>
 #include <GLFW/glfw3.h>
 #include <string>

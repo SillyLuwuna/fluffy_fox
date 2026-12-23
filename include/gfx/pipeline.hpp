@@ -4,7 +4,6 @@
 #include "gfx/resources/shader.hpp"
 #include "gfx/device.hpp"
 #include "gfx/swapchain.hpp"
-#define VULKAN_HPP_NO_STRUCT_CONSTRUCTORS
 #include <vulkan/vulkan_raii.hpp>
 
 #include <fluff/types.hpp>

@@ -1,11 +1,5 @@
 #pragma once
 
-// #define VULKAN_HPP_NO_STRUCT_CONSTRUCTORS
-// #include <vulkan/vulkan_raii.hpp>
-//
-// #include <fluff/types.hpp>
-// using namespace fluff::types;
-
 #include <glm/glm.hpp>
 #include <glm/ext/matrix_transform.hpp>
 #include <glm/gtc/quaternion.hpp>

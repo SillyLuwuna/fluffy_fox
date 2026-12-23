@@ -3,7 +3,6 @@
 #include "engine/resource_handle.hpp"
 #include "gfx/resources/material.hpp"
 #include "gfx/resources/mesh.hpp"
-#define VULKAN_HPP_NO_STRUCT_CONSTRUCTORS
 #include <vulkan/vulkan_raii.hpp>
 #include <tiny_gltf_v3.h>
 
