@@ -48,7 +48,12 @@ void Command::copy_buffer(
 }
 
 // requires image to be in TransferDstOptimal image layout
-void Command::copy_buffer_to_image(const GpuBuffer& buffer, GpuImage& image)
+void Command::copy_buffer_to_image(
+	const GpuBuffer& buffer,
+	GpuImage& image,
+	std::optional<vk::Offset3D> offset,
+	std::optional<vk::Extent3D> extent
+)
 {
 	vk::BufferImageCopy region {
 		.bufferOffset = 0,
@@ -60,8 +65,8 @@ void Command::copy_buffer_to_image(const GpuBuffer& buffer, GpuImage& image)
 			.baseArrayLayer = 0,
 			.layerCount = 1
 		},
-		.imageOffset = {0, 0, 0},
-		.imageExtent = {image.width, image.height, 1}
+		.imageOffset = offset.value_or({0, 0, 0}),
+		.imageExtent = extent.value_or({image.width, image.height, 1})
 	};
 
 	command_buffer_.copyBufferToImage(
@@ -72,7 +77,6 @@ void Command::copy_buffer_to_image(const GpuBuffer& buffer, GpuImage& image)
 	);
 }
 
-// returns if the transition was supported
 void Command::transition_image_layout(
 	vk::Image image,
 	vk::ImageLayout old_layout,
@@ -113,7 +117,7 @@ void Command::transition_image_layout(
 	command_buffer_.pipelineBarrier2(dependency_info);
 }
 
-void Command::transition_buffer_layout(
+void Command::buffer_barrier(
 	vk::Buffer buffer,
 	vk::AccessFlags2 src_access_mask,
 	vk::AccessFlags2 dst_access_mask,
@@ -121,6 +125,7 @@ void Command::transition_buffer_layout(
 	vk::PipelineStageFlags2 dst_stage_mask
 )
 {
+	// TODO just a barrier, technically doesn't transition anything
 	vk::BufferMemoryBarrier2 barrier {
 		.srcStageMask = src_stage_mask,
 		.srcAccessMask = src_access_mask,
@@ -251,7 +256,7 @@ void Command::generate_mipmaps(GpuImage& image)
 	barrier.oldLayout = vk::ImageLayout::eTransferDstOptimal;
 	barrier.newLayout = vk::ImageLayout::eShaderReadOnlyOptimal;
 	barrier.srcAccessMask = vk::AccessFlagBits::eTransferWrite;
-	barrier.dstAccessMask = vk::AccessFlagBits::eShaderRead;
+	barrier.dstAccessMask = vk::AccessFlagBits::eShaderRead; // PERF change to sampled read
 
 	command_buffer_.pipelineBarrier(
 		vk::PipelineStageFlagBits::eTransfer,

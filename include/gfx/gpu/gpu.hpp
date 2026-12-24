@@ -120,41 +120,68 @@ namespace fluffy_fox::gfx
 		template <typename T>
 		static GpuBuffer upload(
 			const Device& device,
-			const std::vector<T>& arr,
+			std::span<const T> arr,
 			vk::BufferUsageFlags usage,
+			vk::MemoryPropertyFlags properties,
 			vk::PipelineStageFlags2 stage
 		)
 		{
+			assert(
+				(properties & vk::MemoryPropertyFlagBits::eDeviceLocal) ||
+				(
+				 (properties & vk::MemoryPropertyFlagBits::eHostCoherent) &&
+				 (properties & vk::MemoryPropertyFlagBits::eHostVisible)
+				)
+			); // TODO add support for just HostVisible, which is faster
+
 			vk::DeviceSize buffer_size = sizeof(T) * arr.size();
+
+			vk::BufferUsageFlags dst_usage = usage;
+			if (properties & vk::MemoryPropertyFlagBits::eDeviceLocal)
+			{
+				dst_usage |= vk::BufferUsageFlagBits::eTransferDst;
+			}
 
 			GpuBuffer dst_buffer = create_buffer(
 				device,
 				buffer_size,
-				usage | vk::BufferUsageFlagBits::eTransferDst,
-				vk::MemoryPropertyFlagBits::eDeviceLocal
+				dst_usage,
+				properties
 			);
 
-			GpuBuffer staging_buffer = create_buffer(
-				device,
-				buffer_size,
-				vk::BufferUsageFlagBits::eTransferSrc,
-				vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent
-			);
+			if (properties & vk::MemoryPropertyFlagBits::eDeviceLocal)
+			{
+				GpuBuffer staging_buffer = create_buffer(
+					device,
+					buffer_size,
+					vk::BufferUsageFlagBits::eTransferSrc,
+					vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent
+				);
 
-			void* data_staging = staging_buffer.memory.mapMemory(0, buffer_size);
-			memcpy(data_staging, arr.data(), buffer_size);
-			staging_buffer.memory.unmapMemory();
+				void* data_staging = staging_buffer.memory.mapMemory(0, buffer_size);
+				memcpy(data_staging, arr.data(), buffer_size);
+				staging_buffer.memory.unmapMemory();
 
-			SingleTimeCommand command(device);
-			command.copy_buffer(dst_buffer, staging_buffer, buffer_size);
-			command.transition_buffer_layout(
-				dst_buffer.buffer,
-				vk::AccessFlagBits2::eTransferWrite,
-				vk::AccessFlagBits2::eShaderStorageRead,
-				vk::PipelineStageFlagBits2::eTransfer,
-				stage
-			);
-			command.submit();
+				SingleTimeCommand command(device);
+				command.copy_buffer(dst_buffer, staging_buffer, buffer_size);
+				command.buffer_barrier(
+					dst_buffer.buffer,
+					vk::AccessFlagBits2::eTransferWrite,
+					vk::AccessFlagBits2::eShaderStorageRead,
+					vk::PipelineStageFlagBits2::eTransfer,
+					stage
+				);
+				command.submit();
+			}
+			else if (
+				(properties & vk::MemoryPropertyFlagBits::eHostCoherent) &&
+				(properties & vk::MemoryPropertyFlagBits::eHostVisible)
+			)
+			{
+				void* dst_data = dst_buffer.memory.mapMemory(0, buffer_size);
+				memcpy(dst_data, arr.data(), buffer_size);
+				dst_buffer.memory.unmapMemory();
+			}
 
 			return dst_buffer;
 		}

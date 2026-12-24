@@ -27,8 +27,6 @@ namespace fluffy_fox::gfx
 		const Device& device_;
 		ResourceHandle<GltfFile> gltf_file_;
 		i32 texture_idx_;
-		// u32 mesh_idx_;
-		// u32 primitive_idx_;
 
 		GpuImage gpu_image_;
 		vk::raii::Sampler sampler_;

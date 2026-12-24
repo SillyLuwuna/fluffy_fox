@@ -47,6 +47,8 @@ bool Texture::do_load()
 	const tg3_image* gltf_image = get_texture_image(gltf_file_->get_model(), texture_idx_);
 	if (gltf_image == nullptr)
 	{
+		// TODO extract to "get_default_texture()"
+
 		// sample image if none was found
 		image.width = 1;
 		image.height = 1;

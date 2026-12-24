@@ -3,7 +3,10 @@
 #include "gfx/device.hpp"
 #include "gfx/gpu/gpu_buffer.hpp"
 #include "gfx/gpu/gpu_image.hpp"
+#include "gfx/image.hpp"
+#include "gfx/resources/font_atlas.hpp"
 #include "hb.h"
+#include "gfx/ui_vertex.hpp"
 
 #include <freetype/freetype.h>
 
@@ -18,28 +21,37 @@ using namespace fluff::types;
 
 namespace fluffy_fox::gfx
 {
-	using namespace fluffy_fox::gfx;
-
 	class Font : public Resource
 	{
 	private:
 		const Device& device_;
 		u8 pixel_size_;
 
-		GpuBuffer vertex_buffer_;
-		GpuImage atlas_;
-		vk::raii::Sampler atlas_sampler_;
-
 		FT_Library ft_lib_;
 		FT_Face ft_face_;
 		hb_font_t* font_;
 
+		FontAtlas atlas_;
+		// GpuBuffer vertex_buffer_;
+
 		static bool ft_check(FT_Error err);
 
 		// update_atlas();
-		// shape();
-		// gen_vertexes();
-		// gen_mesh(str);
+		hb_buffer_t* shape(const std::string& text) const;
+		static u32 num_channels(FT_Pixel_Mode pixel_mode);
+
+		std::optional<Image> gen_bitmap(FT_GlyphSlot glyph);
+
+		void fill_bitmap_mono(FT_Bitmap glyph_bm, Image& out);
+		void fill_bitmap_gray(FT_Bitmap glyph_bm, Image& out);
+
+		void fill_pixels(
+			Image& bitmap,
+			FT_Bitmap glyph_bm,
+			FT_Pixel_Mode pixel_mode
+		);
+
+		static std::array<glm::vec2, 6> quad(float x, float y, float w, float h);
 
 		// Text object which takes a Font in constructor (or string path), holds the actual GpuBuffer with the vertex_buffer
 		// the Text object should be mutable, and have a ResourceHandle<Font> member variable
@@ -59,5 +71,7 @@ namespace fluffy_fox::gfx
 
 		explicit Font(const std::string& path, const Params& params);
 		~Font() override { unload(); }
+
+		std::vector<UIVertex> gen_mesh(const std::string& text);
 	};
 }

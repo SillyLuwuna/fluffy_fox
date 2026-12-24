@@ -21,5 +21,26 @@ namespace fluffy_fox::gfx
 			pixels = nullptr;
 			return *this;
 		}
+
+		static inline u64 get_bytes(i32 width, i32 height, i32 channels)
+		{
+			return width * height * channels * sizeof(u8);
+		}
+
+		static Image create(i32 width, i32 height, i32 channels)
+		{
+			Image img;
+			img.width = width;
+			img.height = height;
+			img.channels = channels;
+			img.bytes = get_bytes(width, height, channels);
+			img.pixels = std::make_unique<u8[]>(img.bytes);
+			return img;
+		}
+
+		std::span<const u8> pixel_span() const
+		{
+			return {pixels.get(), bytes};
+		}
 	};
 }

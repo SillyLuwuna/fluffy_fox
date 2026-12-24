@@ -40,7 +40,12 @@ namespace fluffy_fox::gfx
 			vk::DeviceSize size
 		);
 
-		void copy_buffer_to_image(const GpuBuffer& buffer, GpuImage& image);
+		void copy_buffer_to_image(
+			const GpuBuffer& buffer,
+			GpuImage& image,
+			std::optional<vk::Offset3D> offset = std::nullopt,
+			std::optional<vk::Extent3D> extent = std::nullopt
+		);
 
 		void transition_image_layout(
 			vk::Image image,
@@ -54,7 +59,7 @@ namespace fluffy_fox::gfx
 			u32 mip_levels
 		);
 
-		void transition_buffer_layout(
+		void buffer_barrier(
 			vk::Buffer buffer,
 			vk::AccessFlags2 src_access_mask,
 			vk::AccessFlags2 dst_access_mask,
