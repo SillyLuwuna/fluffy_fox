@@ -54,7 +54,7 @@ bool Shader::do_load()
 
 	shader_module_ = vk::raii::ShaderModule(device_.logical(), create_info);
 
-	log::info("Shader loaded");
+	log::info("Shader loaded.");
 
 	return true;
 }
@@ -319,7 +319,6 @@ std::optional<ShaderDescription> Shader::reflect(
 
 	for (const ShaderSource& src : stages)
 	{
-		log::info("owo");
 		SpvModule module(src.code);
 		const std::optional<std::string> entry = find_entry(module.module, src);
 		if (!entry) return std::nullopt;
@@ -328,7 +327,6 @@ std::optional<ShaderDescription> Shader::reflect(
 			.name = *entry
 		});
 
-		log::info("ewe");
 		auto bindings = enumerate<SpvReflectDescriptorBinding>(
 			spvReflectEnumerateEntryPointDescriptorBindings,
 			module.module,
@@ -336,13 +334,9 @@ std::optional<ShaderDescription> Shader::reflect(
 		);
 		if (!bindings) return std::nullopt;
 
-		log::info("uwu");
-		log::info(std::to_string(bindings->size()));
 		for (SpvReflectDescriptorBinding* binding : *bindings)
 		{
 			// TODO what does a binding count of 0 mean?
-			log::info(std::to_string(binding->count));
-			log::info("uwu0");
 			u32 binding_count = binding->count;
 
 			if (binding_count == 0 && runtime_array_sizes_.has_value())
@@ -361,7 +355,6 @@ std::optional<ShaderDescription> Shader::reflect(
 				return std::nullopt;
 			}
 
-			log::info("uwu1");
 			vk::DescriptorType type = static_cast<vk::DescriptorType>(binding->descriptor_type);
 			auto [it, added] = sets[binding->set].try_emplace(
 				binding->binding,
@@ -373,7 +366,6 @@ std::optional<ShaderDescription> Shader::reflect(
 				}
 			);
 
-			log::info("uwu2");
 			vk::DescriptorSetLayoutBinding& merged = it->second;
 			if (!added && (merged.descriptorType != type || merged.descriptorCount != binding_count))
 			{
@@ -384,12 +376,10 @@ std::optional<ShaderDescription> Shader::reflect(
 				);
 				return std::nullopt;
 			}
-			log::info("uwu3");
 
 			merged.stageFlags |= src.entry_point.stage;
 		}
 
-		log::info("qwq");
 		auto push_constant_blocks = enumerate<SpvReflectBlockVariable>(
 			spvReflectEnumerateEntryPointPushConstantBlocks,
 			module.module,
@@ -397,7 +387,6 @@ std::optional<ShaderDescription> Shader::reflect(
 		);
 		if (!push_constant_blocks) return std::nullopt;
 
-		log::info("awa");
 		for (SpvReflectBlockVariable* block : *push_constant_blocks)
 		{
 			for (u32 i = 0; i < block->member_count; i++)
@@ -409,7 +398,6 @@ std::optional<ShaderDescription> Shader::reflect(
 			}
 		}
 
-		log::info("lwl");
 		if (src.entry_point.stage == vk::ShaderStageFlagBits::eVertex)
 		{
 			if (!reflect_vertex_inputs(module.module, entry->c_str(), result))

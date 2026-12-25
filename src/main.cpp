@@ -67,6 +67,12 @@ int main()
 
 	float angle = 0.0f;
 
+	gfx::UITransform fps_counter_transform {
+		.position = {20, 20},
+		.scale = {0.2, 0.2},
+		.angle = 0
+	};
+
 	gfx::UITransform text_transform {
 		.position = {200, 200},
 		.scale = {1, 1},
@@ -161,25 +167,22 @@ int main()
 	float sensitivity = 0.002f;
 	float speed = 2.00;
 
-	std::shared_ptr<gfx::Text> text = renderer.ui_allocator().has_value()
-		? std::make_shared<gfx::Text>(
-			renderer.device(),
-			**renderer.ui_allocator(),
-			renderer.frames_in_flight(),
-			"fonts/LiberationSans-Regular.ttf",
-			"HEWWO! :3"
-		)
-		: nullptr;
+	std::shared_ptr<gfx::Text> fps_counter = loader.load_text(
+		"fonts/LiberationSans-Bold.ttf",
+		"fps: -"
+	);
 
-	std::shared_ptr<gfx::Text> text_2 = renderer.ui_allocator().has_value()
-		? std::make_shared<gfx::Text>(
-			renderer.device(),
-			**renderer.ui_allocator(),
-			renderer.frames_in_flight(),
-			"fonts/LiberationSans-Regular.ttf",
-			"so silly! >///<"
-		)
-		: nullptr;
+	std::shared_ptr<gfx::Text> text = loader.load_text(
+		"fonts/LiberationSans-Regular.ttf",
+		"HEWWO! :3"
+	);
+
+	std::shared_ptr<gfx::Text> text_2 = loader.load_text(
+		"fonts/LiberationSans-Regular.ttf",
+		"so silly! >///<"
+	);
+
+	float last_fps_count = 0.0f;
 
 	while (!window.should_close())
 	{
@@ -249,6 +252,10 @@ int main()
 		renderer.draw(shiba, shiba_transform);
 		renderer.draw(fox, fox_transform);
 		
+		fps_counter->set_text(std::format("fps: {:.1f}", last_fps_count));
+		fps_counter->set_color({0, 0, 0, 1});
+		renderer.draw(fps_counter, fps_counter_transform);
+
 		text->set_color({1, 0, 1, 1});
 		text_2->set_color({1, 1, 0, 1});
 		renderer.draw(text, text_transform);
@@ -272,7 +279,8 @@ int main()
 		stat_elapsed_curr += delta_us;
 		if (stat_elapsed >= stat_cooldown)
 		{
-			spdlog::info("fps: {:.1f}", (double)frame_count / ((double)stat_elapsed_curr / 1000000.0));
+			last_fps_count = (double)frame_count / ((double)stat_elapsed_curr / 1000000.0);
+			// spdlog::info("fps: {:.1f}", last_fps_count);
 			stat_elapsed -= stat_cooldown;
 			stat_elapsed_curr = 0;
 			frame_count = 0;

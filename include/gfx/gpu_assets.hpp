@@ -47,6 +47,8 @@ namespace fluffy_fox::gfx
 
 		Model load_model(const std::string& path);
 
+		std::shared_ptr<Text> load_text(const std::string& path, const std::string& str);
+
 		// ResourceHandle<Material> load_material(
 		// 	const std::string& path,
 		// 	u32 mesh_idx = 0,

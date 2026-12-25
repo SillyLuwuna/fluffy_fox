@@ -149,6 +149,21 @@ Model GpuAssets::load_model(const std::string& path)
 	);
 }
 
+std::shared_ptr<Text> GpuAssets::load_text(
+	const std::string& font_path,
+	const std::string& str
+)
+{
+	// std::shared_ptr<gfx::Text> text = renderer.ui_allocator().has_value()
+	return std::make_shared<gfx::Text>(
+		renderer_.device(),
+		**renderer_.ui_allocator(),
+		renderer_.frames_in_flight(),
+		font_path,
+		str
+	);
+}
+
 // ResourceHandle<Material> GpuAssets::load_material(const std::string& path, u32 mesh_idx, u32 primitive_idx)
 // {
 // 	return ResourceManager::load<Material>(path, {
