@@ -1,67 +1,115 @@
 #include "gfx/text.hpp"
+#include "gfx/descriptor_writer.hpp"
 #include "gfx/gpu/gpu.hpp"
 
 using namespace fluffy_fox::gfx;
 
 Text::Text(
-	Renderer& renderer,
+	const Device& device,
+	DescriptorAllocator& allocator,
+	u8 frames_in_flight,
 	const std::string& font_path,
-	std::string text
+	std::string text,
+	glm::vec4 color
 ) :
-	renderer_(renderer),
+	device_(device),
+	allocator_(allocator),
+	frames_in_flight_(frames_in_flight),
 	font_(ResourceManager::load<Font>(font_path, {
-		.device = renderer.device(),
-		.pixel_size = 32
+		.device = device_,
+		.pixel_size = 128
 	})),
 	vertex_data_(font_->gen_mesh(text)),
-	vertex_buffers_(create_vertex_buffers()),
-	dirty_(renderer.frames_in_flight(), false)
+	color_(color),
+	frames_(init_frames())
 { }
 
-std::vector<GpuBuffer> Text::create_vertex_buffers() const
+std::vector<TextFrame> Text::init_frames() const
 {
-	std::vector<GpuBuffer> vertex_buffers;
+	std::vector<TextFrame> frames;
+	frames.reserve(frames_in_flight_);
 
-	for (u8 i = 0; i < renderer_.frames_in_flight(); i++)
+	for (u8 i = 0; i < frames_in_flight_; i++)
 	{
-		vertex_buffers.emplace_back(Gpu::upload<UIVertex>(
-			renderer_.device(),
-			vertex_data_,
-			vk::BufferUsageFlagBits::eVertexBuffer,
-			vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent,
-			vk::PipelineStageFlagBits2::eVertexShader
-		));
+		frames.push_back({
+			.descriptor = allocator_.allocate(),
+			.vertex_buffer = Gpu::upload<UIVertex>(
+				device_,
+				vertex_data_,
+				vk::BufferUsageFlagBits::eVertexBuffer,
+				vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent,
+				vk::PipelineStageFlagBits2::eVertexShader
+			),
+			.color = UniformBuffer<glm::vec4>(device_),
+			.vertex_dirty = false,
+			.color_dirty = false
+		});
+
+		DescriptorWriter()
+			.write(0, font_->atlas())
+			.write(1, frames[0].color)
+			.update(device_, frames[i].descriptor);
+
+		frames[0].color.set(color_);
 	}
 
-	return vertex_buffers;
+	return frames;
 }
 
 void Text::set_text(std::string text)
 {
 	// PERF if text hasn't changed, don't do anything
-	for (u8 i = 0; i < renderer_.frames_in_flight(); i++)
+	for (u8 i = 0; i < frames_in_flight_; i++)
 	{
-		dirty_[i] = true;
+		frames_[i].vertex_dirty = true;
 	}
 
 	vertex_data_ = font_->gen_mesh(text);
 }
 
-const GpuBuffer& Text::vertex_buffer(u8 frame) const
+void Text::set_color(glm::vec4 color)
 {
-	if (dirty_[frame])
+	for (u8 i = 0; i < frames_in_flight_; i++)
+	{
+		frames_[i].color_dirty = true;
+	}
+
+	color_ = color;
+}
+
+const GpuBuffer& Text::vertex_buffer(u8 frame_num) const
+{
+	const TextFrame& frame = frames_[frame_num];
+	if (frame.vertex_dirty)
 	{
 		// PERF instead of replacing it, just rewrite the contents
 		// and expand when necessary
-		vertex_buffers_[frame] = Gpu::upload<UIVertex>(
-			renderer_.device(),
+		frame.vertex_buffer = Gpu::upload<UIVertex>(
+			device_,
 			vertex_data_,
 			vk::BufferUsageFlagBits::eVertexBuffer,
 			vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent,
 			vk::PipelineStageFlagBits2::eVertexShader
 		);
-		dirty_[frame] = false;
+		frame.vertex_dirty = false;
 	}
 
-	return vertex_buffers_[frame];
+	return frame.vertex_buffer;
+}
+
+vk::DescriptorSet Text::descriptor_set(u8 frame_num) const
+{
+	const TextFrame& frame = frames_[frame_num];
+	if (frame.color_dirty)
+	{
+		frame.color.set(color_);
+		frame.color_dirty = false;
+	}
+
+	return frame.descriptor;
+}
+
+u64 Text::vertex_count() const
+{
+	return vertex_data_.size();
 }

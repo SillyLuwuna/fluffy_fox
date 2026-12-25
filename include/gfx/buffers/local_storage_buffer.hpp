@@ -25,12 +25,14 @@ namespace fluffy_fox::gfx
 		LocalStorageBuffer(
 			const Device& device,
 			const std::vector<T>& arr,
+			vk::MemoryPropertyFlags properties,
 			vk::PipelineStageFlags2 stage
 		) :
-			buffer_(Gpu::upload(
+			buffer_(Gpu::upload<T>(
 				device,
 				arr,
 				vk::BufferUsageFlagBits::eStorageBuffer,
+				properties,
 				stage
 			)),
 			count_(arr.size())

@@ -129,7 +129,7 @@ namespace fluffy_fox
 		type_resources[resource_id].resource = resource;
 		type_resources[resource_id].ref_count = 1;
 
-		log::info("loading new model: " + resource_id + ".");
+		log::info("loading: " + resource_id + ".");
 		return ResourceHandle<T>(resource_id, &instance);
 	}
 

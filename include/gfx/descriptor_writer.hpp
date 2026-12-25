@@ -1,6 +1,7 @@
 #pragma once
 
 #include "gfx/buffers/local_storage_buffer.hpp"
+#include "gfx/resources/font_atlas.hpp"
 #include "gfx/resources/texture.hpp"
 #include "gfx/buffers/storage_buffer.hpp"
 #include "gfx/buffers/uniform_buffer.hpp"
@@ -20,6 +21,7 @@ namespace fluffy_fox::gfx
 		std::vector<vk::WriteDescriptorSet> writes_;
 
 	public:
+		// TODO repeated code on every function, just make it accept an interface
 
 		template <typename T>
 		DescriptorWriter& write(u32 binding, const UniformBuffer<T>& uniform)
@@ -80,12 +82,32 @@ namespace fluffy_fox::gfx
 			return *this;
 		}
 
+		DescriptorWriter& write(u32 binding, const FontAtlas& atlas)
+		{
+			std::vector<vk::DescriptorImageInfo> descriptor_infos = atlas.descriptor_infos();
+
+			for (u32 i = 0; i < descriptor_infos.size(); i++)
+			{
+				vk::DescriptorImageInfo& info = image_keep_alive_.emplace_back(descriptor_infos[i]);
+
+				writes_.emplace_back(vk::WriteDescriptorSet {
+					.dstBinding = binding,
+					.dstArrayElement = i,
+					.descriptorCount = 1,
+					.descriptorType = atlas.descriptor_type(),
+					.pImageInfo = &info
+				});
+			}
+
+			return *this;
+		}
+
 		void update(const Device& device, vk::DescriptorSet set)
 		{
 			for (vk::WriteDescriptorSet& write : writes_)
 			{
 				write.dstSet = set;
-				write.dstArrayElement = 0;
+				// write.dstArrayElement = 0;
 			}
 
 			device.logical().updateDescriptorSets(writes_, {});

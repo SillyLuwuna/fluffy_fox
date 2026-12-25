@@ -6,6 +6,7 @@
 #include "gfx/gpu_assets.hpp"
 #include "gfx/renderer.hpp"
 #include "gfx/window.hpp"
+#include "gfx/text.hpp"
 #include "core/log.hpp"
 #include <algorithm>
 
@@ -66,6 +67,18 @@ int main()
 
 	float angle = 0.0f;
 
+	gfx::UITransform text_transform {
+		.position = {200, 200},
+		.scale = {1, 1},
+		.angle = glm::half_pi<float>() / 2
+	};
+
+	gfx::UITransform text_2_transform {
+		.position = {1200, 800},
+		.scale = {1, 0.66},
+		.angle = -glm::half_pi<float>() / 3
+	};
+
 	gfx::Transform fox_transform {
 		.position = {0, 5, 0},
 		.rotation = {0, 0, 0},
@@ -90,8 +103,8 @@ int main()
 		.scale = {1.0, 1.0, 1.0}
 	};
 
-	// renderer.set_clear_color({0.00, 0.75, 1.00});
-	renderer.set_clear_color({0.00, 0.00, 0.00});
+	renderer.set_clear_color({0.00, 0.75, 1.00});
+	// renderer.set_clear_color({0.00, 0.00, 0.00});
 
 	const u64 target_fps = 60;
 	float delta_time = 0;
@@ -148,6 +161,26 @@ int main()
 	float sensitivity = 0.002f;
 	float speed = 2.00;
 
+	std::shared_ptr<gfx::Text> text = renderer.ui_allocator().has_value()
+		? std::make_shared<gfx::Text>(
+			renderer.device(),
+			**renderer.ui_allocator(),
+			renderer.frames_in_flight(),
+			"fonts/LiberationSans-Regular.ttf",
+			"HEWWO! :3"
+		)
+		: nullptr;
+
+	std::shared_ptr<gfx::Text> text_2 = renderer.ui_allocator().has_value()
+		? std::make_shared<gfx::Text>(
+			renderer.device(),
+			**renderer.ui_allocator(),
+			renderer.frames_in_flight(),
+			"fonts/LiberationSans-Regular.ttf",
+			"so silly! >///<"
+		)
+		: nullptr;
+
 	while (!window.should_close())
 	{
 		auto frame_start_time = std::chrono::high_resolution_clock::now();
@@ -196,24 +229,30 @@ int main()
 		// });
 
 		renderer.add_point_light({
-			.pos = {-2, 0, 0},
-			.color = {0, 0, 1},
+			// .pos = {-2, 0, 0},
+			.pos = {2, 2, 0},
+			.color = {1, 1, 1},
 			.intensity = 3.0,
 			.radius = 100.0
 		});
 
-		renderer.add_point_light({
-			.pos = {2, 0, 0},
-			.color = {1, 0, 1},
-			.intensity = 3.0,
-			.radius = 100.0
-		});
+		// renderer.add_point_light({
+		// 	.pos = {2, 0, 0},
+		// 	.color = {1, 0, 1},
+		// 	.intensity = 3.0,
+		// 	.radius = 100.0
+		// });
 
 		// togore.set_tint({0, 1, 0});
 		renderer.draw(togore, togore_transform);
 		renderer.draw(shia, center_transform);
 		renderer.draw(shiba, shiba_transform);
 		renderer.draw(fox, fox_transform);
+		
+		text->set_color({1, 0, 1, 1});
+		text_2->set_color({1, 1, 0, 1});
+		renderer.draw(text, text_transform);
+		renderer.draw(text_2, text_2_transform);
 
 		renderer.draw_frame();
 

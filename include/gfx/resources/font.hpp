@@ -38,7 +38,6 @@ namespace fluffy_fox::gfx
 
 		// update_atlas();
 		hb_buffer_t* shape(const std::string& text) const;
-		static u32 num_channels(FT_Pixel_Mode pixel_mode);
 
 		std::optional<Image> gen_bitmap(FT_GlyphSlot glyph);
 
@@ -73,5 +72,6 @@ namespace fluffy_fox::gfx
 		~Font() override { unload(); }
 
 		std::vector<UIVertex> gen_mesh(const std::string& text);
+		inline const FontAtlas& atlas() const { return atlas_; }
 	};
 }

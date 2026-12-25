@@ -8,6 +8,7 @@
 #include "hb.h"
 #include "gfx/ui_vertex.hpp"
 
+#include <deque>
 #include <freetype/freetype.h>
 
 #include <fluff/types.hpp>
@@ -39,6 +40,7 @@ namespace fluffy_fox::gfx
 		std::vector<GpuImage> atlas_;
 		vk::raii::Sampler sampler_;
 
+		std::deque<GpuBuffer> buffer_keep_alive_;
 		std::unordered_map<u32, GlyphLocation> glyph_locations_;
 		u32 curr_page_;
 		u32 write_x_;
@@ -60,11 +62,13 @@ namespace fluffy_fox::gfx
 		void write_glyph(const Image& glyph, const GlyphLocation& location);
 		void write_glyphs_bulk(
 			const std::vector<Image>& glyphs,
-			const std::vector<GlyphLocation*> locations
+			const std::vector<GlyphLocation*>& locations
 		);
 		GlyphLocation& register_glyph(const Image& glyph, u32 id);
 
 	public:
+		static constexpr u32 max_pages = 8;
+
 		FontAtlas(
 			const Device& device,
 			std::array<u32, 2> page_size = {1024, 1024} // width, height
@@ -83,5 +87,7 @@ namespace fluffy_fox::gfx
 		{
 			return vk::DescriptorType::eCombinedImageSampler;
 		}
+
+		const std::array<u32, 2>& page_size() const { return page_size_; }
 	};
 }

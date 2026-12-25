@@ -53,8 +53,6 @@ namespace fluffy_fox::gfx
 		inline i32 width() const { return width_; }
 		inline i32 height() const { return height_; }
 
-		void start_event_loop();
-
 		inline fluff::Event<i32, i32>& resize_event() { return resize_event_; }
 		inline fluff::Event<bool>& focus_event() { return focus_event_; }
 		inline fluff::Event<input::KeyInput>& key_pressed_event() { return key_pressed_event_; }

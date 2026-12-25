@@ -96,6 +96,7 @@ bool Device::supports_required_features(vk::raii::PhysicalDevice& device)
 	auto features = device.template getFeatures2<
 		vk::PhysicalDeviceFeatures2,
 		vk::PhysicalDeviceVulkan11Features,
+		vk::PhysicalDeviceVulkan12Features,
 		vk::PhysicalDeviceVulkan13Features,
 		vk::PhysicalDeviceExtendedDynamicStateFeaturesEXT
 	>();
@@ -103,6 +104,7 @@ bool Device::supports_required_features(vk::raii::PhysicalDevice& device)
 	return
 		features.template get <vk::PhysicalDeviceFeatures2>().features.samplerAnisotropy &&
 		features.template get <vk::PhysicalDeviceVulkan11Features>().shaderDrawParameters &&
+		features.template get <vk::PhysicalDeviceVulkan12Features>().runtimeDescriptorArray &&
 		features.template get <vk::PhysicalDeviceVulkan13Features>().dynamicRendering &&
 		features.template get <vk::PhysicalDeviceVulkan13Features>().synchronization2 &&
 		features.template get <vk::PhysicalDeviceExtendedDynamicStateFeaturesEXT>().extendedDynamicState
@@ -269,6 +271,9 @@ Device::FeatureChain Device::get_desired_feature_chain()
 			},
 			{ // Vulkan11Features
 				.shaderDrawParameters = true
+			},
+			{ // Vulkan12Features
+				.runtimeDescriptorArray = true
 			},
 			{ // Vulkan13Features
 				.synchronization2 = true,

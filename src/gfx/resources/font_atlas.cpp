@@ -1,5 +1,6 @@
 #include "gfx/resources/font_atlas.hpp"
 #include "gfx/gpu/gpu.hpp"
+#include "core/log.hpp"
 #include <ranges>
 
 using namespace fluffy_fox::gfx;
@@ -56,11 +57,11 @@ GpuImage FontAtlas::create_atlas_page() const
 	command.transition_image_layout(
 		*page.image,
 		vk::ImageLayout::eUndefined,
-		vk::ImageLayout::eTransferDstOptimal,
+		vk::ImageLayout::eShaderReadOnlyOptimal,
 		{},
 		vk::AccessFlagBits2::eShaderSampledRead,
 		vk::PipelineStageFlagBits2::eTopOfPipe,
-		vk::PipelineStageFlagBits2::eTransfer,
+		vk::PipelineStageFlagBits2::eFragmentShader,
 		vk::ImageAspectFlagBits::eColor,
 		page.mip_levels
 	);
@@ -71,8 +72,6 @@ GpuImage FontAtlas::create_atlas_page() const
 
 void FontAtlas::add_glyph(const Image& glyph, u32 id)
 {
-	// if (has_glyph(id)) return;
-
 	assert(glyph.channels == 1);
 	assert((u32)glyph.width <= page_size_[0]);
 
@@ -104,6 +103,10 @@ void FontAtlas::move_next_row()
 
 void FontAtlas::move_next_page()
 {
+	if (atlas_.size() >= max_pages)
+	{
+		log::fatal("FontAtlas: reached max font atlas size");
+	}
 	atlas_.emplace_back(create_atlas_page());
 	curr_page_++;
 	write_x_ = 0;
@@ -123,13 +126,13 @@ void FontAtlas::write_to_command(
 	const GlyphLocation& location
 )
 {
-	GpuBuffer staging = Gpu::upload(
+	GpuBuffer& staging = buffer_keep_alive_.emplace_back(Gpu::upload(
 		device_,
 		glyph.pixel_span(),
 		vk::BufferUsageFlagBits::eTransferSrc,
 		vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent,
 		vk::PipelineStageFlagBits2::eTransfer
-	);
+	));
 
 	command.transition_image_layout(
 		*atlas_[curr_page_].image,
@@ -165,15 +168,15 @@ void FontAtlas::write_to_command(
 
 void FontAtlas::write_glyph(const Image& glyph, const GlyphLocation& location)
 {
-
 	SingleTimeCommand command(device_);
 	write_to_command(command, glyph, location);
 	command.submit();
+	buffer_keep_alive_.clear();
 }
 
 void FontAtlas::write_glyphs_bulk(
 	const std::vector<Image>& glyphs,
-	const std::vector<GlyphLocation*> locations
+	const std::vector<GlyphLocation*>& locations
 )
 {
 	SingleTimeCommand command(device_);
@@ -183,7 +186,8 @@ void FontAtlas::write_glyphs_bulk(
 		write_to_command(command, glyphs[i], *locations[i]);
 	}
 
-	command.submit(); // FIXME since this stalls, batch glyph writes
+	command.submit();
+	buffer_keep_alive_.clear();
 }
 
 GlyphLocation& FontAtlas::register_glyph(const Image& glyph, u32 id)
@@ -213,8 +217,9 @@ void FontAtlas::add_glyphs_bulk(
 
 	for (u32 i = 0; i < glyphs.size(); i++)
 	{
-		const Image& glyph = glyphs[i];
 		u32 id = ids[i];
+
+		const Image& glyph = glyphs[i];
 
 		assert(glyph.channels == 1);
 		assert((u32)glyph.width <= page_size_[0]);

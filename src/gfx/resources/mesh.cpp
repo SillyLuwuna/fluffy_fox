@@ -51,8 +51,20 @@ bool Mesh::do_load()
 	std::vector<Vertex> vertex_data = get_vertex_data(vertices, normals, uvs, colors);
 
 	index_count_ = indices.size();
-	vertex_buffer_ = Gpu::upload(device_, vertex_data, vk::BufferUsageFlagBits::eVertexBuffer, vk::PipelineStageFlagBits2::eVertexShader);
-	index_buffer_ = Gpu::upload(device_, indices, vk::BufferUsageFlagBits::eIndexBuffer, vk::PipelineStageFlagBits2::eVertexShader);
+	vertex_buffer_ = Gpu::upload<Vertex>(
+		device_,
+		vertex_data,
+		vk::BufferUsageFlagBits::eVertexBuffer,
+		vk::MemoryPropertyFlagBits::eDeviceLocal,
+		vk::PipelineStageFlagBits2::eVertexShader
+	);
+	index_buffer_ = Gpu::upload<u32>(
+		device_,
+		indices,
+		vk::BufferUsageFlagBits::eIndexBuffer,
+		vk::MemoryPropertyFlagBits::eDeviceLocal,
+		vk::PipelineStageFlagBits2::eVertexShader
+	);
 
 	return true;
 }

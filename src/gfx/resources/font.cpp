@@ -1,6 +1,7 @@
 #include "gfx/resources/font.hpp"
 #include "core/log.hpp"
 #include "hb-ft.h"
+#include <unordered_set>
 
 using namespace fluffy_fox::gfx;
 
@@ -40,6 +41,7 @@ bool Font::do_load()
 
 void Font::do_unload()
 {
+	if (!font_) return;
 	font_ = nullptr;
 	FT_Done_Face(ft_face_);
 	FT_Done_FreeType(ft_lib_);
@@ -53,29 +55,6 @@ hb_buffer_t* Font::shape(const std::string& text) const
 	hb_buffer_guess_segment_properties(buffer);
 	hb_shape(font_, buffer, nullptr, 0);
 	return buffer;
-}
-
-u32 Font::num_channels(FT_Pixel_Mode pixel_mode)
-{
-	switch (pixel_mode)
-	{
-		case FT_PIXEL_MODE_MONO:
-		case FT_PIXEL_MODE_GRAY:
-			return 1;
-		case FT_PIXEL_MODE_BGRA:
-			return 3;
-		case FT_PIXEL_MODE_LCD:
-		case FT_PIXEL_MODE_LCD_V:
-		case FT_PIXEL_MODE_GRAY2:
-		case FT_PIXEL_MODE_GRAY4:
-			log::warn("Font: unsupported pixel mode");
-			return 0;
-		case FT_PIXEL_MODE_NONE:
-			return 0;
-		default:
-			log::warn("Font: unknown pixel mode");
-			return 0;
-	}
 }
 
 void Font::fill_bitmap_mono(FT_Bitmap glyph_bm, Image& out)
@@ -118,8 +97,10 @@ std::optional<Image> Font::gen_bitmap(FT_GlyphSlot glyph)
 	{
 		case FT_PIXEL_MODE_MONO:
 			fill_bitmap_mono(glyph_bm, bitmap);
+			break;
 		case FT_PIXEL_MODE_GRAY:
 			fill_bitmap_gray(glyph_bm, bitmap);
+			break;
 		case FT_PIXEL_MODE_BGRA: // make gray and add color later in tint
 		case FT_PIXEL_MODE_LCD:
 		case FT_PIXEL_MODE_LCD_V:
@@ -146,6 +127,7 @@ std::vector<UIVertex> Font::gen_mesh(const std::string& text)
 	hb_glyph_info_t* glyph_info = hb_buffer_get_glyph_infos(buffer, &glyph_count);
 	hb_glyph_position_t* glyph_pos = hb_buffer_get_glyph_positions(buffer, &glyph_count);
 
+	std::unordered_set<u32> new_glyphs_set;
 	std::vector<Image> new_glyphs;
 	std::vector<u32> new_glyphs_ids;
 
@@ -171,12 +153,13 @@ std::vector<UIVertex> Font::gen_mesh(const std::string& text)
 		pen_x += glyph_pos[i].x_advance / 64.0f;
 		pen_y += glyph_pos[i].y_advance / 64.0f;
 
-		if (!atlas_.has_glyph(id))
+		if (!atlas_.has_glyph(id) && !new_glyphs_set.contains(id))
 		{
 			std::optional<Image> bitmap = gen_bitmap(glyph);
 			if (!bitmap) continue;
 
 			new_glyphs.emplace_back(std::move(*bitmap));
+			new_glyphs_set.emplace(id);
 			new_glyphs_ids.emplace_back(id);
 		}
 
@@ -193,16 +176,16 @@ std::vector<UIVertex> Font::gen_mesh(const std::string& text)
 		const GlyphLocation& uv_info = **atlas_.location(ids[i]);
 		const std::array<glm::vec2, 6>& quad = quads[i];
 
-		float x = uv_info.x;
-		float y = uv_info.y;
-		float x_w = uv_info.x + uv_info.width;
-		float y_h = uv_info.y - uv_info.height;
-		vertexes.push_back({ .pos = quad[0], .uv = { x, y } });
-		vertexes.push_back({ .pos = quad[1], .uv = { x, y_h } });
-		vertexes.push_back({ .pos = quad[2], .uv = { x_w , y } });
-		vertexes.push_back({ .pos = quad[3], .uv = { x_w, y } });
-		vertexes.push_back({ .pos = quad[4], .uv = { x, y_h } });
-		vertexes.push_back({ .pos = quad[5], .uv = { x_w, y_h } });
+		float x = (float)uv_info.x / atlas_.page_size()[0];
+		float y = (float)uv_info.y / atlas_.page_size()[1];
+		float x_w = (float)(uv_info.x + uv_info.width - 1) / atlas_.page_size()[0];
+		float y_h = (float)(uv_info.y + uv_info.height - 1) / atlas_.page_size()[1];
+		vertexes.push_back({ .pos = quad[0], .uv = { x, y }, .page = uv_info.page });
+		vertexes.push_back({ .pos = quad[1], .uv = { x, y_h }, .page = uv_info.page });
+		vertexes.push_back({ .pos = quad[2], .uv = { x_w , y }, .page = uv_info.page });
+		vertexes.push_back({ .pos = quad[3], .uv = { x_w, y }, .page = uv_info.page });
+		vertexes.push_back({ .pos = quad[4], .uv = { x, y_h }, .page = uv_info.page });
+		vertexes.push_back({ .pos = quad[5], .uv = { x_w, y_h }, .page = uv_info.page });
 	}
 
 	hb_buffer_destroy(buffer); // NOTE careful with early returns
@@ -210,7 +193,7 @@ std::vector<UIVertex> Font::gen_mesh(const std::string& text)
 	return vertexes;
 }
 
-std::array<glm::vec2, 6> quad(float x, float y, float w, float h)
+std::array<glm::vec2, 6> Font::quad(float x, float y, float w, float h)
 {
 	float x_w = x + w;
 	float y_h = y - h;

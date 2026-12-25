@@ -19,6 +19,7 @@ Material::Material(const std::string& id, const ParamsNoLoad& params) :
 			.roughness = params.roughness,
 			.metallic = params.metallic
 		}},
+		vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent,
 		vk::PipelineStageFlagBits2::eFragmentShader
 	),
 	frames_(create_frames(params.frames_in_flight, params.tint)),
@@ -105,6 +106,7 @@ bool Material::do_load()
 			.roughness = roughness,
 			.metallic = metallic
 		}},
+		vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent,
 		vk::PipelineStageFlagBits2::eFragmentShader
 	);
 

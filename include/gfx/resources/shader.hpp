@@ -1,15 +1,31 @@
 #pragma once
 
+#include <fluff/hashing/hasher.hpp>
+#include <unordered_map>
 #include <vulkan/vulkan_raii.hpp>
 
 #include <fstream>
 #include <spirv_reflect.h>
 
+#include "core/log.hpp"
 #include "engine/resource.hpp"
 #include "gfx/device.hpp"
 
 namespace fluffy_fox::gfx
 {
+	struct BindingSetHash
+	{
+		std::size_t operator()(const std::pair<u32, u32>& val) const
+		{
+			std::size_t seed = 0;
+			fluff::hashing::hash_combine(seed, val.first);
+			fluff::hashing::hash_combine(seed, val.second);
+			return seed;
+		}
+	};
+
+	using ShaderSetMap = std::unordered_map<std::pair<u32, u32>, u32, BindingSetHash>;
+
 	struct ShaderEntryPoint
 	{
 		vk::ShaderStageFlagBits stage;
@@ -81,6 +97,7 @@ namespace fluffy_fox::gfx
 	private:
 		const Device& device_;
 		std::vector<ShaderEntryPoint> entry_points_;
+		std::optional<ShaderSetMap*> runtime_array_sizes_;
 
 		vk::raii::ShaderModule shader_module_;
 		ShaderDescription shader_description_;
@@ -122,6 +139,8 @@ namespace fluffy_fox::gfx
 			const Device& device;
 			vk::ShaderStageFlagBits shader_stage;
 			std::vector<ShaderEntryPoint> entry_points;
+			std::optional<ShaderSetMap*> runtime_array_sizes
+				= std::nullopt;
 
 			std::string key() const { return {}; }
 		};

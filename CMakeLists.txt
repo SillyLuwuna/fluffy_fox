@@ -171,7 +171,7 @@ target_compile_options(${LIB} PRIVATE
 	-Wall
 	-Wextra
 	-Wpedantic
-	-O1
+	-O0
 )
 
 # executable
@@ -183,7 +183,7 @@ target_compile_options(${BIN} PRIVATE
 	-Wall
 	-Wextra
 	-Wpedantic
-	-O1
+	-O0
 )
 
 # tests

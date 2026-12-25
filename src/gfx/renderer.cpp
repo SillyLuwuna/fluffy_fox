@@ -2,6 +2,7 @@
 #include "gfx/descriptor_writer.hpp"
 #include "gfx/device.hpp"
 #include "core/log.hpp"
+#include "gfx/ui_push_constants.hpp"
 
 using namespace fluffy_fox;
 using namespace fluffy_fox::gfx;
@@ -22,6 +23,8 @@ Renderer::Renderer(
 	swapchain_(device_, window_, surface_),
 	gfx_shader_(create_gfx_shader(device_)),
 	gfx_pipeline_(create_gfx_pipeline(device_, swapchain_, gfx_shader_)),
+	ui_shader_(create_ui_shader(device_)),
+	ui_pipeline_(create_ui_pipeline(device_, swapchain_, ui_shader_)),
 	global_allocator_(
 		device_,
 		gfx_shader_->description().descriptor_sets[global_set],
@@ -34,6 +37,7 @@ Renderer::Renderer(
 		gfx_shader_->description().descriptor_set_bindings[material_set],
 		frames_in_flight
 	),
+	ui_allocator_(create_allocator(device_, *ui_shader_, frames_in_flight)),
 	frames_(create_frames(frames_in_flight)),
 	render_finished_semaphores_(create_render_finished_semaphores(
 		device_,
@@ -47,7 +51,7 @@ Renderer::Renderer(
 
 ResourceHandle<Shader> Renderer::create_gfx_shader(const Device& device)
 {
-	ResourceHandle<Shader> shader = ResourceManager::instance().load<Shader>("shaders/shaders.slang", {
+	ResourceHandle<Shader> shader = ResourceManager::instance().load<Shader>("shaders/gfx_shader.slang", {
 		.device = device,
 		.shader_stage = vk::ShaderStageFlagBits::eAllGraphics,
 		.entry_points = {
@@ -62,10 +66,52 @@ ResourceHandle<Shader> Renderer::create_gfx_shader(const Device& device)
 		}
 	});
 
-	if (!shader) log::fatal("Pipeline: could not get shader.");
+	if (!shader) log::fatal("Pipeline: could not get graphics shader.");
 	
 	return shader;
 }
+
+ResourceHandle<Shader> Renderer::create_ui_shader(const Device& device)
+{
+	ShaderSetMap binding_map;
+	binding_map[std::make_pair(0, 0)] = FontAtlas::max_pages;
+
+	ResourceHandle<Shader> shader = ResourceManager::instance().load<Shader>("shaders/ui_shader.slang", {
+		.device = device,
+		.shader_stage = vk::ShaderStageFlagBits::eAllGraphics,
+		.entry_points = {
+			{
+				.stage = vk::ShaderStageFlagBits::eVertex,
+				.name = "vert_main"
+			},
+			{
+				.stage = vk::ShaderStageFlagBits::eFragment,
+				.name = "frag_main"
+			},
+		},
+		.runtime_array_sizes = &binding_map
+	});
+
+	if (!shader) log::fatal("Pipeline: could not get UI shader.");
+	
+	return shader;
+}
+
+std::optional<DescriptorAllocator> Renderer::create_allocator(
+	const Device& device,
+	const Shader& shader,
+	u8 frames_in_flight
+)
+{
+	if (shader.description().descriptor_sets.empty()) return std::nullopt;
+	return DescriptorAllocator(
+		device,
+		shader.description().descriptor_sets[ui_set],
+		shader.description().descriptor_set_bindings[ui_set],
+		frames_in_flight
+	);
+}
+
 
 Pipeline Renderer::create_gfx_pipeline(
 	const Device& device,
@@ -75,7 +121,7 @@ Pipeline Renderer::create_gfx_pipeline(
 {
 	PipelineOpts opts {
 		.depth_testing = true,
-		.multisampling = true,
+		.multisampling = true, // TODO can't actually turn it off since the swapchain color image expects multisampling
 		.color_blending_mode = ColorBlendingMode::Transparent,
 		.cull_mode = CullMode::Back,
 		.polygon_mode = PolygonMode::Fill,
@@ -83,6 +129,28 @@ Pipeline Renderer::create_gfx_pipeline(
 		.mesh_topology = MeshTopology::Triangles,
 		.line_width = 1.0
 	};
+
+	return Pipeline(device, swapchain, std::move(shader), opts);
+}
+
+Pipeline Renderer::create_ui_pipeline(
+	const Device& device,
+	const Swapchain& swapchain,
+	ResourceHandle<Shader> shader
+)
+{
+	PipelineOpts opts {
+		.depth_testing = false,
+		.multisampling = true,
+		.color_blending_mode = ColorBlendingMode::Transparent,
+		.cull_mode = CullMode::None,
+		.polygon_mode = PolygonMode::Fill,
+		.front_face = FrontFace::CounterClockwise,
+		.mesh_topology = MeshTopology::Triangles,
+		.line_width = 1.0
+	};
+
+	log::info("pipeline!");
 
 	return Pipeline(device, swapchain, std::move(shader), opts);
 }
@@ -106,7 +174,8 @@ std::vector<FrameData> Renderer::create_frames(u8 count)
 			.point_lights = StorageBuffer<PointLight>(device_, max_lights), // TODO make way to dynamically add more lights (sync and resize to double)
 			.point_lights_count = UniformBuffer<u32>(device_),
 			.global_set = global_allocator_.allocate(),
-			.draws = {}
+			.draws = {},
+			.ui_draws = {}
 		};
 
 		DescriptorWriter()
@@ -225,7 +294,7 @@ void Renderer::record_command_buffer(u64 image_index)
 		.layerCount = 1,
 		.colorAttachmentCount = 1,
 		.pColorAttachments = &color_attachment_info,
-		.pDepthAttachment = &depth_attachment_info
+		.pDepthAttachment = gfx_pipeline_.opts().depth_testing ? &depth_attachment_info : nullptr
 	};
 
 	cmd_bfr.beginRendering(gfx_info);
@@ -266,7 +335,7 @@ void Renderer::record_command_buffer(u64 image_index)
 		cmd_bfr.pushConstants<glm::mat4>(
 			gfx_pipeline_.layout(),
 			vk::ShaderStageFlagBits::eVertex,
-			global_set,
+			0,
 			draw.model
 		);
 
@@ -281,6 +350,75 @@ void Renderer::record_command_buffer(u64 image_index)
 		cmd_bfr.bindVertexBuffers(0, *mesh.vertex_buffer().buffer, {0});
 		cmd_bfr.bindIndexBuffer(*mesh.index_buffer().buffer, 0, vk::IndexTypeValue<u32>::value);
 		cmd_bfr.drawIndexed(mesh.index_count(), 1, 0, 0, 0);
+	}
+
+	command.command_buffer().endRendering();
+
+	vk::RenderingAttachmentInfo ui_color_attachment_info = {
+		.imageView = swapchain_.color().view,
+		.imageLayout = vk::ImageLayout::eColorAttachmentOptimal,
+		.resolveMode = vk::ResolveModeFlagBits::eAverage,
+		.resolveImageView = swapchain_.image_views()[image_index],
+		.resolveImageLayout = vk::ImageLayout::eColorAttachmentOptimal,
+		.loadOp = vk::AttachmentLoadOp::eLoad, // eLoad for subsequend renders
+		.storeOp = vk::AttachmentStoreOp::eStore,
+		.clearValue = clear_color
+	};
+
+	vk::RenderingAttachmentInfo ui_depth_attachment_info = {
+		.imageView = swapchain_.depth().view,
+		.imageLayout = vk::ImageLayout::eDepthAttachmentOptimal,
+		.loadOp = vk::AttachmentLoadOp::eClear,
+		.storeOp = vk::AttachmentStoreOp::eDontCare,
+		.clearValue = clear_depth
+	};
+
+	vk::RenderingInfo ui_info = {
+		.renderArea = {
+			.offset = {0, 0},
+			.extent = swapchain_.extent()
+		},
+		.layerCount = 1,
+		.colorAttachmentCount = 1,
+		.pColorAttachments = &ui_color_attachment_info,
+		.pDepthAttachment = ui_pipeline_.opts().depth_testing ? &ui_depth_attachment_info : nullptr
+	};
+
+	command.command_buffer().beginRendering(ui_info);
+
+	if (ui_allocator_.has_value())
+	{
+		cmd_bfr.bindPipeline(vk::PipelineBindPoint::eGraphics, *ui_pipeline_.pipeline());
+		cmd_bfr.setViewport(0, viewport);
+		cmd_bfr.setScissor(0, scissor);
+		for (const UIDrawCmd& ui_draw : frame.ui_draws)
+		{
+			const Text& text = *ui_draw.text;
+
+			cmd_bfr.bindDescriptorSets(
+				vk::PipelineBindPoint::eGraphics,
+				ui_pipeline_.layout(),
+				ui_set,
+				text.descriptor_set(curr_frame_),
+				nullptr
+			);
+
+			cmd_bfr.pushConstants<UIPushConstants>(
+				ui_pipeline_.layout(),
+				ui_shader_->description().push_constants->stageFlags,
+				0,
+				UIPushConstants {
+					.model = ui_draw.model,
+					.screen_size = {
+						swapchain_.extent().width,
+						swapchain_.extent().height
+					},
+				}
+			);
+
+			cmd_bfr.bindVertexBuffers(0, *text.vertex_buffer(curr_frame_).buffer, {0});
+			cmd_bfr.draw(text.vertex_count(), 1, 0, 0);
+		}
 	}
 
 	command.command_buffer().endRendering();
@@ -343,6 +481,9 @@ void Renderer::draw(
 	const DrawOpts& /* draw_options */
 )
 {
+	if (!mesh) return;
+	if (!material) return;
+
 	DrawCmd draw_cmd {
 		.mesh = std::move(mesh),
 		.material = std::move(material),
@@ -364,6 +505,21 @@ void Renderer::draw(
 	}
 }
 
+void Renderer::draw(
+	std::shared_ptr<Text> text,
+	const UITransform& transform
+)
+{
+	if (!text) return;
+
+	UIDrawCmd ui_draw_cmd {
+		.text = std::move(text),
+		.model = transform.matrix()
+	};
+
+	pending_ui_draws_.emplace_back(std::move(ui_draw_cmd));
+}
+
 void Renderer::draw_frame()
 {
 	// NOTE: when early returning, frame doesn't get incremented.
@@ -380,8 +536,11 @@ void Renderer::draw_frame()
 		return;
 	}
 
+	frame.ui_draws = std::move(pending_ui_draws_);
 	frame.draws = std::move(pending_draws_);
+	pending_ui_draws_.clear();
 	pending_draws_.clear();
+
 	frame.camera.set(camera_);
 	frame.point_lights_count.set(point_lights_.size());
 	for (u32 i = 0; i < point_lights_.size(); i++)

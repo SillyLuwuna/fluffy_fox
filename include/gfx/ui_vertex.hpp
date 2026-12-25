@@ -1,7 +1,5 @@
 #pragma once
 
-#include <vulkan/vulkan_raii.hpp>
-#define GLM_FORCE_DEFAULT_ALIGNED_GENTYPES
 #include <glm/glm.hpp>
 
 #include <fluff/types.hpp>
@@ -13,5 +11,6 @@ namespace fluffy_fox::gfx
 	{
 		glm::vec2 pos;
 		glm::vec2 uv;
+		u32 page;
 	};
 }

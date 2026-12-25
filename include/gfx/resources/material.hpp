@@ -89,6 +89,9 @@ namespace fluffy_fox::gfx
 		inline const Texture& texture() const { return *texture_; }
 
 		inline glm::vec3 tint(u8 frame) const { return frames_[frame].tint.get(); }
+		// FIXME doesn't permanently set tint
+		// if someone has blue tint, then sets red for a single frame, only that frame
+		// will be red.
 		inline void set_tint(u8 frame, glm::vec3 tint) { frames_[frame].tint.set(tint); }
 		inline const vk::DescriptorSet descriptor_set(u8 frame) const { return frames_[frame].descriptor; }
 	};

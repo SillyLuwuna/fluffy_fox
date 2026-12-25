@@ -64,6 +64,8 @@ namespace fluffy_fox::gfx
 	class Pipeline
 	{
 	private:
+		PipelineOpts opts_;
+
 		vk::raii::PipelineLayout pipeline_layout_;
 		vk::raii::Pipeline pipeline_;
 
@@ -143,5 +145,6 @@ namespace fluffy_fox::gfx
 
 		inline const vk::raii::PipelineLayout& layout() const { return pipeline_layout_; }
 		inline const vk::raii::Pipeline& pipeline() const { return pipeline_; }
+		inline const PipelineOpts& opts() const { return opts_; }
 	};
 }

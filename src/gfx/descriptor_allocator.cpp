@@ -15,7 +15,9 @@ DescriptorAllocator::DescriptorAllocator(
 	bindings_(bindings.begin(), bindings.end()),
 	curr_set_count_(initial_set_count),
 	curr_pool_(create_pool(initial_set_count))
-{ }
+{
+	log::info("allocator created!");
+}
 
 vk::raii::DescriptorPool DescriptorAllocator::create_pool(
 	u32 set_count

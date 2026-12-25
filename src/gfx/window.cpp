@@ -132,16 +132,6 @@ Window& Window::operator=(Window&& other)
 	return *this;
 }
 
-void Window::start_event_loop()
-{
-	while (!glfwWindowShouldClose(window_))
-	{
-		glfwPollEvents();
-	}
-
-	log::info("closing window");
-}
-
 void Window::block_while_minimized()
 {
 	i32 width = 0;

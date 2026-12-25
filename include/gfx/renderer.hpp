@@ -2,10 +2,12 @@
 
 #include "gfx/camera.hpp"
 #include "gfx/descriptor_allocator.hpp"
+#include "gfx/resources/font.hpp"
 #include "gfx/resources/material.hpp"
 #include "gfx/resources/mesh.hpp"
 #include "gfx/transform.hpp"
 #include "gfx/buffers/uniform_buffer.hpp"
+#include "gfx/ui_transform.hpp"
 #include "gfx/window.hpp"
 #include "gfx/command.hpp"
 #include "gfx/instance.hpp"
@@ -15,8 +17,9 @@
 #include "gfx/resources/model.hpp"
 #include "gfx/point_light.hpp"
 #include "gfx/buffers/storage_buffer.hpp"
-#include <vulkan/vulkan_raii.hpp>
+#include "gfx/text.hpp"
 
+#include <vulkan/vulkan_raii.hpp>
 #include <fluff/types.hpp>
 #include <vector>
 
@@ -32,6 +35,12 @@ namespace fluffy_fox::gfx
 		glm::mat4 model;
 	};
 
+	struct UIDrawCmd
+	{
+		std::shared_ptr<Text> text;
+		glm::mat3 model;
+	};
+
 	struct FrameData
 	{
 		vk::raii::Fence in_flight_fence;
@@ -43,7 +52,9 @@ namespace fluffy_fox::gfx
 		UniformBuffer<u32> point_lights_count;
 
 		vk::DescriptorSet global_set;
+
 		std::vector<DrawCmd> draws;
+		std::vector<UIDrawCmd> ui_draws;
 	};
 
 	struct DrawOpts
@@ -57,6 +68,7 @@ namespace fluffy_fox::gfx
 		static constexpr u32 max_lights = 16;
 		static constexpr u32 global_set = 0;
 		static constexpr u32 material_set = 1;
+		static constexpr u32 ui_set = 0;
 
 		u8 frames_in_flight_;
 		u8 curr_frame_;
@@ -68,9 +80,13 @@ namespace fluffy_fox::gfx
 		Swapchain swapchain_;
 		ResourceHandle<Shader> gfx_shader_;
 		Pipeline gfx_pipeline_;
+		ResourceHandle<Shader> ui_shader_;
+		Pipeline ui_pipeline_;
 
+		//TODO MAKE OPTIONAL
 		DescriptorAllocator global_allocator_;
 		DescriptorAllocator material_allocator_;
+		std::optional<DescriptorAllocator> ui_allocator_;
 
 		std::vector<FrameData> frames_;
 
@@ -78,14 +94,28 @@ namespace fluffy_fox::gfx
 
 		Camera camera_; // what the user last set -> TODO should be in it's own struct
 		std::vector<DrawCmd> pending_draws_;
+		std::vector<UIDrawCmd> pending_ui_draws_;
 		glm::vec3 clear_color_;
 		std::vector<PointLight> point_lights_;
 
 		bool framebuffer_resized_;
 
 		static ResourceHandle<Shader> create_gfx_shader(const Device& device);
+		static ResourceHandle<Shader> create_ui_shader(const Device& device);
+
+		static std::optional<DescriptorAllocator> create_allocator(
+			const Device& device,
+			const Shader& shader,
+			u8 frames_in_flight
+		);
 
 		static Pipeline create_gfx_pipeline(
+			const Device& device,
+			const Swapchain& swapchain,
+			ResourceHandle<Shader> shader
+		);
+
+		static Pipeline create_ui_pipeline(
 			const Device& device,
 			const Swapchain& swapchain,
 			ResourceHandle<Shader> shader
@@ -122,6 +152,12 @@ namespace fluffy_fox::gfx
 
 		inline const Device& device() const { return device_; }
 		inline DescriptorAllocator& material_allocator() { return material_allocator_; }
+		inline std::optional<DescriptorAllocator*> ui_allocator()
+		{
+			return ui_allocator_.has_value()
+				? std::optional<DescriptorAllocator*>(&*ui_allocator_)
+				: std::optional<DescriptorAllocator*>(std::nullopt);
+		}
 		inline u8 frame() const { return curr_frame_; }
 		inline u8 frames_in_flight() const { return frames_in_flight_; }
 
@@ -137,6 +173,10 @@ namespace fluffy_fox::gfx
 		void draw(
 			const Model& model,
 			const Transform& transform
+		);
+		void draw(
+			std::shared_ptr<Text> text,
+			const UITransform& transform
 		);
 		void draw_frame();
 	};

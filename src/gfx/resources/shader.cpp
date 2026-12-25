@@ -16,6 +16,7 @@ Shader::Shader(const std::string& id, const Params& params) :
 	Resource(id, params),
 	device_(params.device),
 	entry_points_(std::move(params.entry_points)),
+	runtime_array_sizes_(params.runtime_array_sizes),
 	shader_module_(nullptr)
 { }
 
@@ -269,29 +270,6 @@ bool Shader::reflect_vertex_inputs(
 		// double3x3 and double4x4 take two locations
 		const u32 step_size = (width == 64 && components > 2) ? 2 : 1;
 
-		// const bool is_array = var->array.dims_count > 0;
-		// if (is_matrix || is_array)
-		// {
-		// 	if (width != 32)
-		// 	{
-		// 		// TODO make for doubles and half precision.
-		// 		// TODO doubles would two locations for double3x3 and double 4x4
-		// 		log::error("Shader: only 32-bit matrix/array vertex inputs are supported for now.");
-		// 		return false;
-		// 	}
-		//
-		// 	static constexpr vk::Format formats[4][3] = {
-		// 		{vk::Format::eR32Uint, vk::Format::eR32Sint, vk::Format::eR32Sfloat},
-		// 		{vk::Format::eR32G32Uint, vk::Format::eR32G32Sint, vk::Format::eR32G32Sfloat},
-		// 		{vk::Format::eR32G32B32Uint, vk::Format::eR32G32B32Sint, vk::Format::eR32G32B32Sfloat},
-		// 		{vk::Format::eR32G32B32A32Uint, vk::Format::eR32G32B32A32Sint, vk::Format::eR32G32B32A32Sfloat},
-		// 	};
-		// 	
-		// 	const bool is_float = var->type_description->type_flags & SPV_REFLECT_TYPE_FLAG_FLOAT;
-		// 	const i32 kind = is_float ? 2 : (var->numeric.scalar.signedness ? 1 : 0);
-		// 	format = formats[components - 1][kind];
-		// }
-
 		for (u32 i = 0; i < slots; i++)
 		{
 			out.vertex_attributes.push_back({
@@ -302,21 +280,6 @@ bool Shader::reflect_vertex_inputs(
 			});
 			offset += (components * width) / 8;
 		}
-
-		// if (var->numeric.matrix.column_count > 1 ||
-		// 	var->array.dims_count > 0)
-		// {
-		// 	log::error("Shader: matrix/array vertex inputs need a manual layout");
-		// 	return false;
-		// }
-		// u32 components = std::max(1u, var->numeric.vector.component_count);
-		// out.vertex_attributes.push_back({
-		// 	.location = var->location,
-		// 	.binding = 0,
-		// 	.format = static_cast<vk::Format>(var->format),
-		// 	.offset = offset
-		// });
-		// offset += components * var->numeric.scalar.width / 8;
 	}
 
 	if (!inputs->empty())
@@ -380,11 +343,24 @@ std::optional<ShaderDescription> Shader::reflect(
 			// TODO what does a binding count of 0 mean?
 			log::info(std::to_string(binding->count));
 			log::info("uwu0");
-			if (binding->count == 0)
+			u32 binding_count = binding->count;
+
+			if (binding_count == 0 && runtime_array_sizes_.has_value())
+			{
+				std::pair<u32, u32> id { binding->set, binding->binding };
+
+				if (runtime_array_sizes_.value()->contains(id))
+				{
+					binding_count = (*runtime_array_sizes_.value())[id];
+				}
+			}
+
+			if (binding_count == 0)
 			{
 				log::error("Shader: runtime-sized descriptor arrays need a manual count");
 				return std::nullopt;
 			}
+
 			log::info("uwu1");
 			vk::DescriptorType type = static_cast<vk::DescriptorType>(binding->descriptor_type);
 			auto [it, added] = sets[binding->set].try_emplace(
@@ -392,14 +368,14 @@ std::optional<ShaderDescription> Shader::reflect(
 				vk::DescriptorSetLayoutBinding {
 					.binding = binding->binding,
 					.descriptorType = type,
-					.descriptorCount = binding->count,
+					.descriptorCount = binding_count,
 					.stageFlags = static_cast<vk::ShaderStageFlags>(0)
 				}
 			);
 
 			log::info("uwu2");
 			vk::DescriptorSetLayoutBinding& merged = it->second;
-			if (!added && (merged.descriptorType != type || merged.descriptorCount != binding->count))
+			if (!added && (merged.descriptorType != type || merged.descriptorCount != binding_count))
 			{
 				log::error("Shader: conflicting resources at set " +
 					std::to_string(binding->set) +

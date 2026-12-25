@@ -10,6 +10,7 @@ Pipeline::Pipeline(
 	ResourceHandle<Shader> shader,
 	const PipelineOpts& opts
 ) :
+	opts_(opts),
 	pipeline_layout_(create_pipeline_layout(device, *shader)),
 	pipeline_(create_pipeline(device, *shader, swapchain, opts))
 { }
