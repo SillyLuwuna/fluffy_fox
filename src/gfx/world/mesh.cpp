@@ -88,9 +88,9 @@ bool Mesh::read_vertices(
 
 	if (!add_vertices(gltf_file, primitive, positions, vertices, indices)) return false;
 
-	log::info("loaded primitive");
-	log::info("\tvertices: " + std::to_string(vertices.size()));
-	log::info("\tindices: " + std::to_string(indices.size()));
+	// log::info("loaded primitive");
+	// log::info("\tvertices: " + std::to_string(vertices.size()));
+	// log::info("\tindices: " + std::to_string(indices.size()));
 
 	return true;
 }

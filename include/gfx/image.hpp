@@ -22,6 +22,20 @@ namespace fluffy_fox::gfx
 			return *this;
 		}
 
+		// this way no copying is done by accident with an assignment operator
+		inline Image clone() const
+		{
+			Image copy;
+			copy.pixels = std::make_unique<u8[]>(bytes);
+			memcpy(copy.pixels.get(), pixels.get(), bytes);
+			copy.width = width;
+			copy.height = height;
+			copy.channels = channels;
+			copy.bytes = bytes;
+
+			return copy;
+		}
+
 		static inline u64 get_bytes(i32 width, i32 height, i32 channels)
 		{
 			return width * height * channels * sizeof(u8);

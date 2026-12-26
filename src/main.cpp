@@ -116,7 +116,10 @@ int main()
 		.angle = 0
 	};
 
-	gfx::ui::Rect ui_rect = loader.load_rect("textures/fluff.png", 300, 300);
+	gfx::ui::Rect ui_rect = loader.load_rect("textures/fluff.png",
+		300,
+		300
+	);
 
 	renderer.set_clear_color({0.00, 0.75, 1.00});
 	// renderer.set_clear_color({0.00, 0.00, 0.00});
@@ -269,6 +272,25 @@ int main()
 		text_2->set_color({1, 1, 0, 1});
 		renderer.draw(text, text_transform);
 		renderer.draw(text_2, text_2_transform);
+
+		// ui_transform.scale = {
+		// 	(window.width() / 300.0) * 0.1,
+		// 	(window.width() / 300.0) * 0.1,
+		// };
+		// ui_transform.position = {
+		// 	window.width() - 300 * ui_transform.scale[0],
+		// 	window.height() - 300 * ui_transform.scale[1]
+		// };
+
+		// ui_transform.position = {
+		// 	window.width() / 2.0 - 150.0 * ui_transform.scale[0],
+		// 	window.height() / 2.0 - 150.0 * ui_transform.scale[1]
+		// };
+
+		ui_transform.position = {
+			window.width() / 2.0 - 150.0 * ui_transform.scale[0],
+			window.height() * 0.2
+		};
 
 		renderer.draw(ui_rect, ui_transform);
 

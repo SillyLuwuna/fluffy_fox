@@ -105,6 +105,7 @@ bool Device::supports_required_features(vk::raii::PhysicalDevice& device)
 		features.template get <vk::PhysicalDeviceFeatures2>().features.samplerAnisotropy &&
 		features.template get <vk::PhysicalDeviceVulkan11Features>().shaderDrawParameters &&
 		features.template get <vk::PhysicalDeviceVulkan12Features>().runtimeDescriptorArray &&
+		features.template get <vk::PhysicalDeviceVulkan12Features>().descriptorBindingPartiallyBound &&
 		features.template get <vk::PhysicalDeviceVulkan13Features>().dynamicRendering &&
 		features.template get <vk::PhysicalDeviceVulkan13Features>().synchronization2 &&
 		features.template get <vk::PhysicalDeviceExtendedDynamicStateFeaturesEXT>().extendedDynamicState
@@ -273,6 +274,7 @@ Device::FeatureChain Device::get_desired_feature_chain()
 				.shaderDrawParameters = true
 			},
 			{ // Vulkan12Features
+				.descriptorBindingPartiallyBound = true,
 				.runtimeDescriptorArray = true
 			},
 			{ // Vulkan13Features

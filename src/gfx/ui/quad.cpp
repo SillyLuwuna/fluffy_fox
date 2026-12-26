@@ -20,7 +20,7 @@ Quad::Quad(
 std::vector<ui::Vertex> Quad::create_mesh(float width, float height) const
 {
 	float x = 0;
-	float y = 0;
+	float y = height;
 	float w = width;
 	float h = height;
 	float x_w = x + w;

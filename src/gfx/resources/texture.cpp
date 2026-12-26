@@ -26,6 +26,7 @@ Texture::Texture(const std::string& id, const Params& params) :
 		get_mip_levels(params.image.width, params.image.height)
 	)),
 	sampler_(create_sampler(params.device, false)),
+	image_(params.image.clone()),
 	should_load_(false),
 	load_gltf_(false)
 { }
@@ -74,6 +75,9 @@ bool Texture::load_image()
 	gpu_image_ = Gpu::upload_image(device_, image, mip_levels);
 	sampler_ = create_sampler(device_, false);
 
+	image_ = std::move(image);
+	image_.pixels = nullptr;
+
 	return true;
 }
 
@@ -111,6 +115,9 @@ bool Texture::load_gltf()
 	u32 mip_levels = get_mip_levels(image.width, image.height);
 	gpu_image_ = Gpu::upload_image(device_, image, mip_levels);
 	sampler_ = create_sampler(device_, true);
+
+	image_ = std::move(image);
+	image_.pixels = nullptr;
 
 	return true;
 }

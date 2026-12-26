@@ -33,6 +33,7 @@ namespace fluffy_fox::gfx
 		GpuImage gpu_image_;
 		vk::raii::Sampler sampler_;
 
+		Image image_;
 		bool should_load_;
 		bool load_gltf_;
 
@@ -85,5 +86,7 @@ namespace fluffy_fox::gfx
 		{
 			return vk::DescriptorType::eCombinedImageSampler;
 		}
+
+		constexpr const Image& image() const { return image_; }
 	};
 }

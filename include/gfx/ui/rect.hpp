@@ -16,6 +16,8 @@ namespace fluffy_fox::gfx::ui
 	private:
 		std::shared_ptr<ui::Material> material_;
 		std::shared_ptr<Quad> quad_;
+		float width_;
+		float height_;
 
 	public:
 		Rect(
@@ -32,6 +34,9 @@ namespace fluffy_fox::gfx::ui
 
 		constexpr std::shared_ptr<Quad> quad() { return quad_; }
 		constexpr std::shared_ptr<ui::Material> material() { return material_; }
+
+		constexpr float width() const { return width_; }
+		constexpr float height() const { return height_; }
 	};
 }
 

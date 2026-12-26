@@ -168,6 +168,7 @@ namespace fluffy_fox::gfx
 		void set_clear_color(const glm::vec3& color);
 		void set_camera(const Camera& camera);
 		void add_point_light(const PointLight& point_light);
+
 		void draw(
 			const ResourceHandle<Mesh> mesh,
 			const ResourceHandle<Material> material,

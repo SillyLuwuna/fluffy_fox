@@ -24,7 +24,9 @@ Rect::Rect(
 		frames_in_flight,
 		width,
 		height
-	))
+	)),
+	width_(width),
+	height_(height)
 { }
 
 }

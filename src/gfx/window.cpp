@@ -52,6 +52,8 @@ void Window::setup_events()
 void Window::resize_callback(GLFWwindow* window_ptr, i32 width, i32 height)
 {
 	Window& window = *reinterpret_cast<Window*>(glfwGetWindowUserPointer(window_ptr));
+	window.width_ = width;
+	window.height_ = height;
 	window.resize_event_.invoke(width, height);
 }
 
@@ -86,6 +88,7 @@ void Window::cursor_position_callback(GLFWwindow* window_ptr, double xpos, doubl
 	window.cursor_move_event_.invoke(xpos, ypos);
 }
 
+// TODO send mouse pos info to the mouse button callback
 void Window::mouse_button_callback(GLFWwindow* window_ptr, i32 button, i32 action, i32)
 {
 	Window& window = *reinterpret_cast<Window*>(glfwGetWindowUserPointer(window_ptr));
