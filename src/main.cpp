@@ -63,7 +63,6 @@ int main()
 
 	gfx::Model togore = loader.load_model("models/togore/scene.gltf");
 	gfx::Model shia = loader.load_model("models/shia/ShiaPlushie.glb");
-	// gfx::Model togore = loader.load_model("models/asriel/scene.gltf");
 	gfx::Model shiba = loader.load_model("models/shiba/shiba.glb");
 	gfx::Model fox = loader.load_model("models/fox/fox.gltf");
 
@@ -112,31 +111,12 @@ int main()
 	};
 
 	gfx::ui::Transform ui_transform {
-		.position = {400, 300},
+		.position = {900, 500},
 		.scale = {1.0, 1.0},
 		.angle = 0
 	};
 
-	ResourceHandle<gfx::Texture> ui_texture = ResourceManager::load<gfx::Texture>(
-		"models/shia/ShiaPlushie.glb", gfx::Texture::GltfParams{
-			renderer.device(),
-			0
-		}
-	);
-
-	std::shared_ptr<gfx::ui::Material> ui_material = std::make_shared<gfx::ui::Material>(
-		renderer.device(),
-		**renderer.ui_allocator(),
-		renderer.frames_in_flight(),
-		std::move(ui_texture)
-	);
-
-	std::shared_ptr<gfx::ui::Quad> ui_quad = std::make_shared<gfx::ui::Quad>(
-		renderer.device(),
-		renderer.frames_in_flight(),
-		glm::vec2 { 0, 0 },
-		glm::vec2 { 300, 100}
-	);
+	gfx::ui::Rect ui_rect = loader.load_rect("textures/fluff.png", 300, 300);
 
 	renderer.set_clear_color({0.00, 0.75, 1.00});
 	// renderer.set_clear_color({0.00, 0.00, 0.00});
@@ -290,7 +270,7 @@ int main()
 		renderer.draw(text, text_transform);
 		renderer.draw(text_2, text_2_transform);
 
-		renderer.draw(ui_quad, ui_material, ui_transform);
+		renderer.draw(ui_rect, ui_transform);
 
 		renderer.draw_frame();
 

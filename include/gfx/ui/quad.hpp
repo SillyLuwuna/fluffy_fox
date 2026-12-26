@@ -40,15 +40,15 @@ namespace fluffy_fox::gfx::ui
 		std::vector<ui::Vertex> mesh_;
 		std::vector<QuadFrame> frames_;
 
-		std::vector<ui::Vertex> create_mesh(glm::vec2 top_left, glm::vec2 bottom_right) const;
+		std::vector<ui::Vertex> create_mesh(float width, float height) const;
 		std::vector<QuadFrame> init_frames() const;
 
 	public:
 		Quad(
 			const Device& device,
 			u8 frames_in_flight,
-			glm::vec2 top_left,
-			glm::vec2 bottom_right
+			float width,
+			float height
 		);
 
 		const GpuBuffer& vertex_buffer(u8 frame) const;

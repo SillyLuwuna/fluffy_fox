@@ -11,6 +11,7 @@ Texture::Texture(const std::string& gltf_file_path, const GltfParams& params) :
 	texture_idx_(params.texture_idx),
 	gpu_image_(GpuImage::empty()),
 	sampler_(nullptr),
+	should_load_(true),
 	load_gltf_(true)
 { }
 
@@ -24,16 +25,60 @@ Texture::Texture(const std::string& id, const Params& params) :
 		params.image,
 		get_mip_levels(params.image.width, params.image.height)
 	)),
-	sampler_(create_sampler(params.device)),
+	sampler_(create_sampler(params.device, false)),
+	should_load_(false),
+	load_gltf_(false)
+{ }
+
+Texture::Texture(const std::string& path, const ImageParams& params) :
+	Resource(path, params),
+	device_(params.device),
+	gltf_file_(nullptr),
+	texture_idx_(-1),
+	gpu_image_(GpuImage::empty()),
+	sampler_(nullptr),
+	should_load_(true),
 	load_gltf_(false)
 {
 
 }
 
+
 bool Texture::do_load()
 {
-	if (!load_gltf_) return true;
+	if (!should_load_) return true;
 
+	return load_gltf_ ? load_gltf() : load_image();
+}
+
+bool Texture::load_image()
+{
+	Image image;
+	u8* pixels = stbi_load(
+		path().c_str(),
+		&image.width,
+		&image.height,
+		&image.channels,
+		4 // desired channels
+	);
+	if (!pixels) return false;
+	image.channels = 4;
+
+	image.bytes = Image::get_bytes(image.width, image.height, image.channels);
+	image.pixels = std::make_unique<u8[]>(image.bytes);
+	memcpy(image.pixels.get(), pixels, image.bytes);
+	stbi_image_free(pixels);
+
+	// u32 mip_levels = get_mip_levels(image.width, image.height); // FIXME make mip levels a choice
+	u32 mip_levels = 1; // FIXME make mip levels a choice
+	gpu_image_ = Gpu::upload_image(device_, image, mip_levels);
+	sampler_ = create_sampler(device_, false);
+
+	return true;
+}
+
+bool Texture::load_gltf()
+{
 	if (texture_idx_ < 0) return false;
 
 	gltf_file_ = ResourceManager::instance().load<GltfFile>(path());
@@ -47,6 +92,8 @@ bool Texture::do_load()
 	{
 		// TODO extract to "get_default_texture()"
 
+		// FIXME
+		log::error("Texture: could not load texture, but made it anyway (fixme!)");
 		// sample image if none was found
 		image.width = 1;
 		image.height = 1;
@@ -63,7 +110,7 @@ bool Texture::do_load()
 
 	u32 mip_levels = get_mip_levels(image.width, image.height);
 	gpu_image_ = Gpu::upload_image(device_, image, mip_levels);
-	sampler_ = create_sampler(device_);
+	sampler_ = create_sampler(device_, true);
 
 	return true;
 }
@@ -73,7 +120,7 @@ u32 Texture::get_mip_levels(i32 width, i32 height) const
 	return static_cast<u32>(std::floor(std::log2(std::max(width, height)))) + 1;
 }
 
-vk::raii::Sampler Texture::create_sampler(const Device& device) const
+vk::raii::Sampler Texture::create_sampler(const Device& device, bool repeat) const
 {
 	vk::PhysicalDeviceProperties properties = device.physical().getProperties();
 
@@ -81,9 +128,9 @@ vk::raii::Sampler Texture::create_sampler(const Device& device) const
 		.magFilter = vk::Filter::eLinear, // when close to camera, magnify
 		.minFilter = vk::Filter::eLinear, // when far away from camera, minify
 		.mipmapMode = vk::SamplerMipmapMode::eLinear, // eNearest to select nearest mipmap, eLinear to interpolate between the two with the Filters
-		.addressModeU = vk::SamplerAddressMode::eRepeat,
-		.addressModeV = vk::SamplerAddressMode::eRepeat,
-		.addressModeW = vk::SamplerAddressMode::eRepeat,
+		.addressModeU = repeat ? vk::SamplerAddressMode::eRepeat : vk::SamplerAddressMode::eClampToEdge,
+		.addressModeV = repeat ? vk::SamplerAddressMode::eRepeat : vk::SamplerAddressMode::eClampToEdge,
+		.addressModeW = repeat ? vk::SamplerAddressMode::eRepeat : vk::SamplerAddressMode::eClampToEdge,
 		.mipLodBias = 0.0f, // bias for mipmap selection
 		.anisotropyEnable = true,
 		.maxAnisotropy = properties.limits.maxSamplerAnisotropy, // PERF slow, could select a lower value

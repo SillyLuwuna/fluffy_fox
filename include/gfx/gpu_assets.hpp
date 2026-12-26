@@ -1,6 +1,7 @@
 #pragma once
 
 #include "gfx/renderer.hpp"
+
 #include <fluff/types.hpp>
 using namespace fluff::types;
 
@@ -30,38 +31,19 @@ namespace fluffy_fox::gfx
 			const std::string& path
 		);
 
-		// ResourceHandle<Texture> load_texture(
-		// 	const std::string& path,
-		// 	u32 mesh_idx = 0,
-		// 	u32 primitive_idx = 0
-		// );
+		Model load_model(
+			const std::string& path
+		);
 
-		// std::vector<ResourceHandle<Texture>> load_textures(
-		// 	const std::string& path,
-		// 	u32 mesh_idx = 0
-		// );
-		//
-		// std::vector<ResourceHandle<Texture>> load_all_textures(
-		// 	const std::string& path
-		// );
+		std::shared_ptr<ui::Text> load_text(
+			const std::string& path,
+			const std::string& str
+		);
 
-		Model load_model(const std::string& path);
-
-		std::shared_ptr<ui::Text> load_text(const std::string& path, const std::string& str);
-
-		// ResourceHandle<Material> load_material(
-		// 	const std::string& path,
-		// 	u32 mesh_idx = 0,
-		// 	u32 primitive_idx = 0
-		// );
-		//
-		// std::vector<ResourceHandle<Material>> load_materials(
-		// 	const std::string& path,
-		// 	u32 mesh_idx = 0
-		// );
-		//
-		// std::vector<ResourceHandle<Material>> load_all_materials(
-		// 	const std::string& path
-		// );
+		ui::Rect load_rect(
+			const std::string& texture_path,
+			float width,
+			float height
+		);
 	};
 }

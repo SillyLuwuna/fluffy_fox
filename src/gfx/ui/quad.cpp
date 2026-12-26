@@ -6,23 +6,23 @@ namespace fluffy_fox::gfx::ui
 Quad::Quad(
 	const Device& device,
 	u8 frames_in_flight,
-	glm::vec2 top_left,
-	glm::vec2 bottom_right
+	float width,
+	float height
 ) :
 	device_(device),
 	frames_in_flight_(frames_in_flight),
-	mesh_(create_mesh(top_left, bottom_right)),
+	mesh_(create_mesh(width, height)),
 	frames_(init_frames())
 {
 
 }
 
-std::vector<ui::Vertex> Quad::create_mesh(glm::vec2 top_left, glm::vec2 bottom_right) const
+std::vector<ui::Vertex> Quad::create_mesh(float width, float height) const
 {
-	float x = top_left[0];
-	float y = top_left[1];
-	float w = bottom_right[0] - top_left[0];
-	float h = bottom_right[1] - top_left[1];
+	float x = 0;
+	float y = 0;
+	float w = width;
+	float h = height;
 	float x_w = x + w;
 	float y_h = y - h;
 	return {

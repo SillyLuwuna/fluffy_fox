@@ -189,9 +189,14 @@ namespace fluffy_fox::gfx
 		static GpuImage upload_image(
 			const Device& device,
 			const Image& image,
-			u32 mip_levels = 1
+			u32 mip_levels = 1,
+			bool rgba_target_format = true // FIXME hidden parameter
 		)
 		{
+			assert(image.channels <= 4);
+			assert(image.channels > 0);
+			assert(rgba_target_format || (mip_levels == 1));
+
 			GpuBuffer staging = create_buffer(
 				device,
 				image.bytes,
@@ -203,13 +208,21 @@ namespace fluffy_fox::gfx
 			memcpy(data_staging, image.pixels.get(), image.bytes);
 			staging.memory.unmapMemory();
 
+			std::array<vk::Format, 4> formats {
+				vk::Format::eR8Srgb,
+				vk::Format::eR8G8Srgb,
+				vk::Format::eR8G8B8Srgb,
+				vk::Format::eR8G8B8A8Srgb,
+			};
+
 			GpuImage gpu_image = create_image(
 				device,
 				image.width,
 				image.height,
 				mip_levels,
 				vk::SampleCountFlagBits::e1,
-				vk::Format::eR8G8B8A8Srgb,
+				rgba_target_format ? vk::Format::eR8G8B8A8Srgb : formats[image.channels - 1],
+				// FIXME should adjust from image.channels better
 				vk::ImageTiling::eOptimal,
 				vk::ImageUsageFlagBits::eTransferSrc | vk::ImageUsageFlagBits::eTransferDst | vk::ImageUsageFlagBits::eSampled,
 				vk::ImageAspectFlagBits::eColor,
@@ -230,7 +243,24 @@ namespace fluffy_fox::gfx
 			);
 			command.copy_buffer_to_image(staging, gpu_image);
 			// FIXME (this isn't obvious) transitioned to eShaderReadOnlyOptimal while generating mipmaps
-			command.generate_mipmaps(gpu_image);
+			if (mip_levels > 1)
+			{
+				command.generate_mipmaps(gpu_image);
+			}
+			else
+			{
+				command.transition_image_layout(
+					*gpu_image.image,
+					vk::ImageLayout::eTransferDstOptimal,
+					vk::ImageLayout::eShaderReadOnlyOptimal,
+					vk::AccessFlagBits2::eTransferWrite,
+					vk::AccessFlagBits2::eShaderRead, // TODO change to sampled read
+					vk::PipelineStageFlagBits2::eTransfer,
+					vk::PipelineStageFlagBits2::eFragmentShader,
+					vk::ImageAspectFlagBits::eColor,
+					gpu_image.mip_levels
+				);
+			}
 			command.submit();
 
 			return gpu_image;

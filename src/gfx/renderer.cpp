@@ -544,8 +544,8 @@ void Renderer::draw(
 }
 
 void Renderer::draw(
-	std::shared_ptr<ui::Quad> quad,
-	std::shared_ptr<ui::Material> material,
+	std::shared_ptr<const ui::Quad> quad,
+	std::shared_ptr<const ui::Material> material,
 	const ui::Transform& transform
 )
 {
@@ -559,6 +559,14 @@ void Renderer::draw(
 	};
 
 	pending_ui_draws_.emplace_back(std::move(ui_draw_cmd));
+}
+
+void Renderer::draw(
+	const ui::Rect rect,
+	const ui::Transform& transform
+)
+{
+	draw(rect.quad(), rect.material(), transform);
 }
 
 

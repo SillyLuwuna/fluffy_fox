@@ -18,6 +18,7 @@
 #include "gfx/ui/text.hpp"
 #include "gfx/ui/material.hpp"
 #include "gfx/ui/quad.hpp"
+#include "gfx/ui/rect.hpp"
 
 #include <vulkan/vulkan_raii.hpp>
 #include <fluff/types.hpp>
@@ -38,9 +39,9 @@ namespace fluffy_fox::gfx
 	struct UIDrawCmd // TODO change to ui renderer? with ui namespace
 	{
 		// either text or quad + material
-		std::shared_ptr<ui::Text> text; // TODO replace text with quad + material
-		std::shared_ptr<ui::Quad> quad;
-		std::shared_ptr<ui::Material> material;
+		std::shared_ptr<const ui::Text> text; // TODO replace text with quad + material
+		std::shared_ptr<const ui::Quad> quad;
+		std::shared_ptr<const ui::Material> material;
 		glm::mat3 model;
 	};
 
@@ -182,8 +183,12 @@ namespace fluffy_fox::gfx
 			const ui::Transform& transform
 		);
 		void draw(
-			std::shared_ptr<ui::Quad> quad,
-			std::shared_ptr<ui::Material> material,
+			std::shared_ptr<const ui::Quad> quad,
+			std::shared_ptr<const ui::Material> material,
+			const ui::Transform& transform
+		);
+		void draw(
+			const ui::Rect rect,
 			const ui::Transform& transform
 		);
 		void draw_frame();

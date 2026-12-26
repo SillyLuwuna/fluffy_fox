@@ -12,6 +12,7 @@ using namespace fluff::types;
 
 #include <vulkan/vulkan_raii.hpp>
 #include <tiny_gltf_v3.h>
+
 #include <stb_image.h>
 
 #include "engine/resource.hpp"
@@ -21,6 +22,7 @@ namespace fluffy_fox::gfx
 	using namespace fluffy_fox::gfx;
 
 	// TODO should work for .png / .jpg / etc... files
+	// TODO merge image and gltf loading?
 	class Texture : public Resource
 	{
 	private:
@@ -31,13 +33,17 @@ namespace fluffy_fox::gfx
 		GpuImage gpu_image_;
 		vk::raii::Sampler sampler_;
 
+		bool should_load_;
 		bool load_gltf_;
 
 		const tg3_image* get_texture_image(const tg3_model& model, u32 texture_idx);
 		std::string get_base_dir();
 		bool decode_image(const tg3_model& model, const tg3_image& image, Image& out_image);
 		u32 get_mip_levels(i32 width, i32 height) const;
-		vk::raii::Sampler create_sampler(const Device& device) const;
+		vk::raii::Sampler create_sampler(const Device& device, bool repeat) const;
+
+		bool load_gltf();
+		bool load_image();
 
 	protected:
 		bool do_load() override;
@@ -54,6 +60,13 @@ namespace fluffy_fox::gfx
 			}
 		};
 
+		struct ImageParams
+		{
+			const Device& device;
+
+			std::string key() const { return {}; }
+		};
+
 		struct Params
 		{
 			const Device& device;
@@ -64,6 +77,7 @@ namespace fluffy_fox::gfx
 
 		explicit Texture(const std::string& id, const Params& params);
 		explicit Texture(const std::string& gltf_file_path, const GltfParams& params);
+		explicit Texture(const std::string& gltf_file_path, const ImageParams& params);
 		~Texture() override { unload(); }
 
 		vk::DescriptorImageInfo descriptor_info() const;

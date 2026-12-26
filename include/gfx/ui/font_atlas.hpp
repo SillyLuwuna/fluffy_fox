@@ -16,7 +16,6 @@ using namespace fluff::types;
 
 #include <vulkan/vulkan_raii.hpp>
 #include <tiny_gltf_v3.h>
-#include <stb_image.h>
 
 #include "engine/resource.hpp"
 
