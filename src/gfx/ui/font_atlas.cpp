@@ -1,9 +1,10 @@
-#include "gfx/resources/font_atlas.hpp"
+#include "gfx/ui/font_atlas.hpp"
 #include "gfx/gpu/gpu.hpp"
 #include "core/log.hpp"
 #include <ranges>
 
-using namespace fluffy_fox::gfx;
+namespace fluffy_fox::gfx::ui
+{
 
 FontAtlas::FontAtlas(
 	const Device& device,
@@ -252,4 +253,6 @@ std::optional<const GlyphLocation*> FontAtlas::location(u32 id) const
 	auto it = glyph_locations_.find(id);
 	if (it == glyph_locations_.end()) return std::nullopt;
 	return &it->second;
+}
+
 }

@@ -1,23 +1,23 @@
 #pragma once
 
-#include "gfx/camera.hpp"
+#include "gfx/world/camera.hpp"
 #include "gfx/descriptor_allocator.hpp"
-#include "gfx/resources/font.hpp"
-#include "gfx/resources/material.hpp"
-#include "gfx/resources/mesh.hpp"
-#include "gfx/transform.hpp"
+#include "gfx/world/material.hpp"
+#include "gfx/world/mesh.hpp"
+#include "gfx/world/transform.hpp"
 #include "gfx/buffers/uniform_buffer.hpp"
-#include "gfx/ui_transform.hpp"
+#include "gfx/ui/transform.hpp"
 #include "gfx/window.hpp"
 #include "gfx/command.hpp"
 #include "gfx/instance.hpp"
-// #include "gfx/graphics_pipeline.hpp"
 #include "gfx/pipeline.hpp"
 #include "gfx/swapchain.hpp"
-#include "gfx/resources/model.hpp"
-#include "gfx/point_light.hpp"
+#include "gfx/world/model.hpp"
+#include "gfx/world/point_light.hpp"
 #include "gfx/buffers/storage_buffer.hpp"
-#include "gfx/text.hpp"
+#include "gfx/ui/text.hpp"
+#include "gfx/ui/material.hpp"
+#include "gfx/ui/quad.hpp"
 
 #include <vulkan/vulkan_raii.hpp>
 #include <fluff/types.hpp>
@@ -35,9 +35,12 @@ namespace fluffy_fox::gfx
 		glm::mat4 model;
 	};
 
-	struct UIDrawCmd
+	struct UIDrawCmd // TODO change to ui renderer? with ui namespace
 	{
-		std::shared_ptr<Text> text;
+		// either text or quad + material
+		std::shared_ptr<ui::Text> text; // TODO replace text with quad + material
+		std::shared_ptr<ui::Quad> quad;
+		std::shared_ptr<ui::Material> material;
 		glm::mat3 model;
 	};
 
@@ -175,8 +178,13 @@ namespace fluffy_fox::gfx
 			const Transform& transform
 		);
 		void draw(
-			std::shared_ptr<Text> text,
-			const UITransform& transform
+			std::shared_ptr<ui::Text> text,
+			const ui::Transform& transform
+		);
+		void draw(
+			std::shared_ptr<ui::Quad> quad,
+			std::shared_ptr<ui::Material> material,
+			const ui::Transform& transform
 		);
 		void draw_frame();
 	};

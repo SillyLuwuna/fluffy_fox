@@ -2,7 +2,7 @@
 
 #include "engine/resource_handle.hpp"
 #include "gfx/gpu/gpu_buffer.hpp"
-#include "gfx/vertex.hpp"
+#include "gfx/world/vertex.hpp"
 #include "gfx/device.hpp"
 #include "gfx/resources/gltf_file.hpp"
 #include <vulkan/vulkan_raii.hpp>

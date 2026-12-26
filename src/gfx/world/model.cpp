@@ -1,4 +1,4 @@
-#include "gfx/resources/model.hpp"
+#include "gfx/world/model.hpp"
 #include "core/log.hpp"
 #include "gfx/renderer.hpp"
 

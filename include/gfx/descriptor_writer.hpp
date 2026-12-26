@@ -1,7 +1,7 @@
 #pragma once
 
 #include "gfx/buffers/local_storage_buffer.hpp"
-#include "gfx/resources/font_atlas.hpp"
+#include "gfx/ui/font_atlas.hpp"
 #include "gfx/resources/texture.hpp"
 #include "gfx/buffers/storage_buffer.hpp"
 #include "gfx/buffers/uniform_buffer.hpp"
@@ -82,7 +82,7 @@ namespace fluffy_fox::gfx
 			return *this;
 		}
 
-		DescriptorWriter& write(u32 binding, const FontAtlas& atlas)
+		DescriptorWriter& write(u32 binding, const ui::FontAtlas& atlas)
 		{
 			std::vector<vk::DescriptorImageInfo> descriptor_infos = atlas.descriptor_infos();
 

@@ -5,12 +5,11 @@
 #include <fluff/types.hpp>
 using namespace fluff::types;
 
-namespace fluffy_fox::gfx
+namespace fluffy_fox::gfx::ui
 {
-	struct UIVertex
+	struct PushConstants
 	{
-		glm::vec2 pos;
-		glm::vec2 uv;
-		u32 page;
+		glm::mat3x2 model;
+		glm::vec2 screen_size;
 	};
 }

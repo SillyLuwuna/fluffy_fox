@@ -1,8 +1,8 @@
 #pragma once
 
 #include "engine/resource_handle.hpp"
-#include "gfx/resources/material.hpp"
-#include "gfx/resources/mesh.hpp"
+#include "gfx/world/material.hpp"
+#include "gfx/world/mesh.hpp"
 #include <vulkan/vulkan_raii.hpp>
 #include <tiny_gltf_v3.h>
 

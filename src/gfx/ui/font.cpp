@@ -1,9 +1,12 @@
-#include "gfx/resources/font.hpp"
+#include "gfx/ui/font.hpp"
+#include "gfx/image.hpp"
 #include "core/log.hpp"
+#include "gfx/ui/quad.hpp"
 #include "hb-ft.h"
 #include <unordered_set>
 
-using namespace fluffy_fox::gfx;
+namespace fluffy_fox::gfx::ui
+{
 
 Font::Font(const std::string& path, const Params& params) :
 	Resource(path, params),
@@ -119,7 +122,7 @@ std::optional<Image> Font::gen_bitmap(FT_GlyphSlot glyph)
 }
 
 // TODO cleanup
-std::vector<UIVertex> Font::gen_mesh(const std::string& text)
+std::vector<Vertex> Font::gen_mesh(const std::string& text)
 {
 	hb_buffer_t* buffer = shape(text);
 
@@ -164,12 +167,12 @@ std::vector<UIVertex> Font::gen_mesh(const std::string& text)
 		}
 
 		ids.emplace_back(id);
-		quads.emplace_back(quad(x, y, glyph->bitmap.width, glyph->bitmap.rows));
+		quads.emplace_back(make_quad(x, y, glyph->bitmap.width, glyph->bitmap.rows));
 	}
 
 	atlas_.add_glyphs_bulk(new_glyphs, new_glyphs_ids);
 
-	std::vector<UIVertex> vertexes;
+	std::vector<ui::Vertex> vertexes;
 	vertexes.reserve(glyph_count * 6);
 	for (u32 i = 0; i < ids.size(); i++)
 	{
@@ -180,12 +183,12 @@ std::vector<UIVertex> Font::gen_mesh(const std::string& text)
 		float y = (float)uv_info.y / atlas_.page_size()[1];
 		float x_w = (float)(uv_info.x + uv_info.width - 1) / atlas_.page_size()[0];
 		float y_h = (float)(uv_info.y + uv_info.height - 1) / atlas_.page_size()[1];
-		vertexes.push_back({ .pos = quad[0], .uv = { x, y }, .page = uv_info.page });
-		vertexes.push_back({ .pos = quad[1], .uv = { x, y_h }, .page = uv_info.page });
-		vertexes.push_back({ .pos = quad[2], .uv = { x_w , y }, .page = uv_info.page });
-		vertexes.push_back({ .pos = quad[3], .uv = { x_w, y }, .page = uv_info.page });
-		vertexes.push_back({ .pos = quad[4], .uv = { x, y_h }, .page = uv_info.page });
-		vertexes.push_back({ .pos = quad[5], .uv = { x_w, y_h }, .page = uv_info.page });
+		vertexes.push_back({ .pos = quad[0], .uv = { x, y }, .page = (i32)uv_info.page });
+		vertexes.push_back({ .pos = quad[1], .uv = { x, y_h }, .page = (i32)uv_info.page });
+		vertexes.push_back({ .pos = quad[2], .uv = { x_w , y }, .page = (i32)uv_info.page });
+		vertexes.push_back({ .pos = quad[3], .uv = { x_w, y }, .page = (i32)uv_info.page });
+		vertexes.push_back({ .pos = quad[4], .uv = { x, y_h }, .page = (i32)uv_info.page });
+		vertexes.push_back({ .pos = quad[5], .uv = { x_w, y_h }, .page = (i32)uv_info.page });
 	}
 
 	hb_buffer_destroy(buffer); // NOTE careful with early returns
@@ -193,16 +196,4 @@ std::vector<UIVertex> Font::gen_mesh(const std::string& text)
 	return vertexes;
 }
 
-std::array<glm::vec2, 6> Font::quad(float x, float y, float w, float h)
-{
-	float x_w = x + w;
-	float y_h = y - h;
-	return {{
-		{x, y},
-		{x, y_h},
-		{x_w, y},
-		{x_w, y},
-		{x, y_h},
-		{x_w, y_h},
-	}};
 }

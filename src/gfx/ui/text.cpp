@@ -1,8 +1,9 @@
-#include "gfx/text.hpp"
+#include "gfx/ui/text.hpp"
 #include "gfx/descriptor_writer.hpp"
 #include "gfx/gpu/gpu.hpp"
 
-using namespace fluffy_fox::gfx;
+namespace fluffy_fox::gfx::ui
+{
 
 Text::Text(
 	const Device& device,
@@ -33,7 +34,7 @@ std::vector<TextFrame> Text::init_frames() const
 	{
 		frames.push_back({
 			.descriptor = allocator_.allocate(),
-			.vertex_buffer = Gpu::upload<UIVertex>(
+			.vertex_buffer = Gpu::upload<ui::Vertex>(
 				device_,
 				vertex_data_,
 				vk::BufferUsageFlagBits::eVertexBuffer,
@@ -47,10 +48,10 @@ std::vector<TextFrame> Text::init_frames() const
 
 		DescriptorWriter()
 			.write(0, font_->atlas())
-			.write(1, frames[0].color)
+			.write(1, frames[i].color)
 			.update(device_, frames[i].descriptor);
 
-		frames[0].color.set(color_);
+		frames[i].color.set(color_);
 	}
 
 	return frames;
@@ -84,7 +85,7 @@ const GpuBuffer& Text::vertex_buffer(u8 frame_num) const
 	{
 		// PERF instead of replacing it, just rewrite the contents
 		// and expand when necessary
-		frame.vertex_buffer = Gpu::upload<UIVertex>(
+		frame.vertex_buffer = Gpu::upload<ui::Vertex>(
 			device_,
 			vertex_data_,
 			vk::BufferUsageFlagBits::eVertexBuffer,
@@ -112,4 +113,6 @@ vk::DescriptorSet Text::descriptor_set(u8 frame_num) const
 u64 Text::vertex_count() const
 {
 	return vertex_data_.size();
+}
+
 }

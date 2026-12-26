@@ -6,7 +6,7 @@
 #include "gfx/gpu/gpu_image.hpp"
 #include "gfx/image.hpp"
 #include "hb.h"
-#include "gfx/ui_vertex.hpp"
+#include "gfx/ui/vertex.hpp"
 
 #include <deque>
 #include <freetype/freetype.h>
@@ -20,7 +20,7 @@ using namespace fluff::types;
 
 #include "engine/resource.hpp"
 
-namespace fluffy_fox::gfx
+namespace fluffy_fox::gfx::ui
 {
 	struct GlyphLocation
 	{

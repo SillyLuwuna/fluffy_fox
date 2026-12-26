@@ -3,14 +3,14 @@
 #include "engine/resource_handle.hpp"
 #include "gfx/buffers/uniform_buffer.hpp"
 #include "gfx/descriptor_allocator.hpp"
-#include "gfx/resources/font.hpp"
+#include "gfx/ui/font.hpp"
 
 #include <fluff/types.hpp>
 using namespace fluff::types;
 
 #include <vulkan/vulkan_raii.hpp>
 
-namespace fluffy_fox::gfx
+namespace fluffy_fox::gfx::ui
 {
 	struct TextFrame
 	{
@@ -21,6 +21,7 @@ namespace fluffy_fox::gfx
 		mutable bool color_dirty;
 	};
 
+	// TODO use Quad class?
 	class Text
 	{
 	private:
@@ -29,12 +30,11 @@ namespace fluffy_fox::gfx
 		u8 frames_in_flight_;
 		ResourceHandle<Font> font_;
 
-		std::vector<UIVertex> vertex_data_;
+		std::vector<Vertex> vertex_data_;
 		glm::vec4 color_;
 		std::vector<TextFrame> frames_;
 
 		std::vector<TextFrame> init_frames() const;
-		std::vector<GpuBuffer> create_vertex_buffers() const;
 
 	public:
 		Text(

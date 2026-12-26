@@ -15,14 +15,5 @@ namespace fluffy_fox::gfx
 		glm::vec3 normal;
 		glm::vec3 color;
 		glm::vec2 uv;
-		//
-		// bool operator==(const Vertex& other) const
-		// {
-		// 	// change to memcmp?
-		// 	return
-		// 		pos == other.pos &&
-		// 		color == other.color &&
-		// 		uv == other.uv;
-		// }
 	};
 }

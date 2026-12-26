@@ -7,9 +7,9 @@
 #include <glm/gtx/matrix_transform_2d.hpp>
 
 
-namespace fluffy_fox::gfx
+namespace fluffy_fox::gfx::ui
 {
-	struct UITransform
+	struct Transform
 	{
 		glm::vec2 position;
 		glm::vec2 scale;

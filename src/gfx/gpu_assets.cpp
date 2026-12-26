@@ -149,13 +149,13 @@ Model GpuAssets::load_model(const std::string& path)
 	);
 }
 
-std::shared_ptr<Text> GpuAssets::load_text(
+std::shared_ptr<ui::Text> GpuAssets::load_text(
 	const std::string& font_path,
 	const std::string& str
 )
 {
 	// std::shared_ptr<gfx::Text> text = renderer.ui_allocator().has_value()
-	return std::make_shared<gfx::Text>(
+	return std::make_shared<ui::Text>(
 		renderer_.device(),
 		**renderer_.ui_allocator(),
 		renderer_.frames_in_flight(),

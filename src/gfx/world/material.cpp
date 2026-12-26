@@ -1,4 +1,4 @@
-#include "gfx/resources/material.hpp"
+#include "gfx/world/material.hpp"
 #include "core/log.hpp"
 #include "gfx/descriptor_writer.hpp"
 

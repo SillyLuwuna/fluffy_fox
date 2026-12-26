@@ -1,12 +1,10 @@
 #pragma once
 
 #include "gfx/device.hpp"
-#include "gfx/gpu/gpu_buffer.hpp"
-#include "gfx/gpu/gpu_image.hpp"
 #include "gfx/image.hpp"
-#include "gfx/resources/font_atlas.hpp"
+#include "gfx/ui/font_atlas.hpp"
 #include "hb.h"
-#include "gfx/ui_vertex.hpp"
+#include "gfx/ui/vertex.hpp"
 
 #include <freetype/freetype.h>
 
@@ -19,7 +17,7 @@ using namespace fluff::types;
 
 #include "engine/resource.hpp"
 
-namespace fluffy_fox::gfx
+namespace fluffy_fox::gfx::ui
 {
 	class Font : public Resource
 	{
@@ -50,8 +48,6 @@ namespace fluffy_fox::gfx
 			FT_Pixel_Mode pixel_mode
 		);
 
-		static std::array<glm::vec2, 6> quad(float x, float y, float w, float h);
-
 		// Text object which takes a Font in constructor (or string path), holds the actual GpuBuffer with the vertex_buffer
 		// the Text object should be mutable, and have a ResourceHandle<Font> member variable
 
@@ -71,7 +67,7 @@ namespace fluffy_fox::gfx
 		explicit Font(const std::string& path, const Params& params);
 		~Font() override { unload(); }
 
-		std::vector<UIVertex> gen_mesh(const std::string& text);
+		std::vector<ui::Vertex> gen_mesh(const std::string& text);
 		inline const FontAtlas& atlas() const { return atlas_; }
 	};
 }

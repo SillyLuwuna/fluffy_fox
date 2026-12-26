@@ -1,4 +1,4 @@
-#include "gfx/resources/mesh.hpp"
+#include "gfx/world/mesh.hpp"
 #include "gfx/gpu/gpu.hpp"
 #include "core/log.hpp"
 

@@ -9,8 +9,6 @@ Texture::Texture(const std::string& gltf_file_path, const GltfParams& params) :
 	device_(params.device),
 	gltf_file_(nullptr),
 	texture_idx_(params.texture_idx),
-	// mesh_idx_(params.mesh_idx),
-	// primitive_idx_(params.primitive_idx),
 	gpu_image_(GpuImage::empty()),
 	sampler_(nullptr),
 	load_gltf_(true)

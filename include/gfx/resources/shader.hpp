@@ -24,7 +24,8 @@ namespace fluffy_fox::gfx
 		}
 	};
 
-	using ShaderSetMap = std::unordered_map<std::pair<u32, u32>, u32, BindingSetHash>;
+	using ShaderSetSizeMap = std::unordered_map<std::pair<u32, u32>, u32, BindingSetHash>;
+	using ShaderSetOptionalMap = std::unordered_map<std::pair<u32, u32>, bool, BindingSetHash>;
 
 	struct ShaderEntryPoint
 	{
@@ -97,7 +98,8 @@ namespace fluffy_fox::gfx
 	private:
 		const Device& device_;
 		std::vector<ShaderEntryPoint> entry_points_;
-		std::optional<ShaderSetMap*> runtime_array_sizes_;
+		std::optional<ShaderSetSizeMap*> runtime_array_sizes_;
+		std::optional<ShaderSetOptionalMap*> optionals_;
 
 		vk::raii::ShaderModule shader_module_;
 		ShaderDescription shader_description_;
@@ -121,7 +123,8 @@ namespace fluffy_fox::gfx
 		}
 
 		vk::raii::DescriptorSetLayout create_descriptor_set_layout(
-			const std::vector<vk::DescriptorSetLayoutBinding>& bindings
+			const std::vector<vk::DescriptorSetLayoutBinding>& bindings,
+			const std::vector<vk::DescriptorBindingFlags>& flags = {}
 		) const;
 
 		std::vector<u32> compile_slang(const std::vector<std::string>& files);
@@ -139,8 +142,8 @@ namespace fluffy_fox::gfx
 			const Device& device;
 			vk::ShaderStageFlagBits shader_stage;
 			std::vector<ShaderEntryPoint> entry_points;
-			std::optional<ShaderSetMap*> runtime_array_sizes
-				= std::nullopt;
+			std::optional<ShaderSetSizeMap*> runtime_array_sizes = std::nullopt;
+			std::optional<ShaderSetOptionalMap*> optionals = std::nullopt;
 
 			std::string key() const { return {}; }
 		};

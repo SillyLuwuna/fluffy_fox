@@ -2,14 +2,14 @@ struct UIVertex
 {
 	float2 pos;
 	float2 uv;
-	uint32_t page;
+	int32_t page;
 }
 
 struct FSInput
 {
 	float4 pos : SV_Position;
 	float2 uv;
-	nointerpolation uint32_t page;
+	nointerpolation int32_t page;
 };
 
 struct PushConstants
@@ -26,6 +26,7 @@ struct PushConstants
 // [[vk::binding(0, 0)]] vk::SampledTexture2D<float> atlas;
 [[vk::binding(0, 0)]] Sampler2D<float> atlas_pages[];
 [[vk::binding(1, 0)]] ConstantBuffer<float4> color;
+[[vk::binding(2, 0)]] Sampler2D<float3> texture;
 
 [[vk::push_constant]] ConstantBuffer<PushConstants> push_constants;
 
@@ -44,6 +45,9 @@ FSInput vert_main(UIVertex vertex)
 [shader("fragment")]
 float4 frag_main(FSInput input) : SV_TARGET
 {
-	float4 tex_color = atlas_pages[input.page].Sample(input.uv);
+	float4 tex_color;
+	if (input.page < 0) tex_color = float4(texture.Sample(input.uv), 1.0);
+	else tex_color = atlas_pages[input.page].Sample(input.uv);
+
 	return tex_color * color;
 }

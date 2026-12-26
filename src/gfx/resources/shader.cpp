@@ -17,6 +17,7 @@ Shader::Shader(const std::string& id, const Params& params) :
 	device_(params.device),
 	entry_points_(std::move(params.entry_points)),
 	runtime_array_sizes_(params.runtime_array_sizes),
+	optionals_(params.optionals),
 	shader_module_(nullptr)
 { }
 
@@ -295,10 +296,19 @@ bool Shader::reflect_vertex_inputs(
 }
 
 vk::raii::DescriptorSetLayout Shader::create_descriptor_set_layout(
-	const std::vector<vk::DescriptorSetLayoutBinding>& bindings
+	const std::vector<vk::DescriptorSetLayoutBinding>& bindings,
+	const std::vector<vk::DescriptorBindingFlags>& flags
 ) const
 {
+	assert(flags.empty() || flags.size() == bindings.size());
+
+	vk::DescriptorSetLayoutBindingFlagsCreateInfo flags_info {
+		.bindingCount = static_cast<u32>(flags.size()),
+		.pBindingFlags = flags.data()
+	};
+
 	vk::DescriptorSetLayoutCreateInfo layout_info {
+		.pNext = &flags_info,
 		.bindingCount = static_cast<u32>(bindings.size()),
 		.pBindings = bindings.data()
 	};
@@ -336,7 +346,6 @@ std::optional<ShaderDescription> Shader::reflect(
 
 		for (SpvReflectDescriptorBinding* binding : *bindings)
 		{
-			// TODO what does a binding count of 0 mean?
 			u32 binding_count = binding->count;
 
 			if (binding_count == 0 && runtime_array_sizes_.has_value())
@@ -415,13 +424,30 @@ std::optional<ShaderDescription> Shader::reflect(
 
 		for (auto& [set, bindings] : sets)
 		{
+			std::vector<vk::DescriptorBindingFlags> set_flags;
+			set_flags.reserve(bindings.size());
+
 			for (auto& [index, binding] : bindings)
 			{
+				vk::DescriptorBindingFlags flag =
+					static_cast<vk::DescriptorBindingFlags>(0);
+
+				if (optionals_.has_value())
+				{
+					std::pair<u32, u32> id { set, index };
+					if (optionals_.value()->contains(id) && (*optionals_.value())[id])
+					{
+						flag = vk::DescriptorBindingFlagBits::ePartiallyBound;
+					}
+				}
+				set_flags.emplace_back(flag);
+
 				result.descriptor_set_bindings[set].push_back(binding);
 			}
-			result.descriptor_sets.emplace_back(
-				create_descriptor_set_layout(result.descriptor_set_bindings[set])
-			);
+			result.descriptor_sets.emplace_back(create_descriptor_set_layout(
+				result.descriptor_set_bindings[set],
+				set_flags
+			));
 		}
 	}
 

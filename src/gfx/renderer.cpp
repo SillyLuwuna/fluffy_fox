@@ -2,7 +2,7 @@
 #include "gfx/descriptor_writer.hpp"
 #include "gfx/device.hpp"
 #include "core/log.hpp"
-#include "gfx/ui_push_constants.hpp"
+#include "gfx/ui/push_constants.hpp"
 
 using namespace fluffy_fox;
 using namespace fluffy_fox::gfx;
@@ -73,8 +73,11 @@ ResourceHandle<Shader> Renderer::create_gfx_shader(const Device& device)
 
 ResourceHandle<Shader> Renderer::create_ui_shader(const Device& device)
 {
-	ShaderSetMap binding_map;
-	binding_map[std::make_pair(0, 0)] = FontAtlas::max_pages;
+	ShaderSetSizeMap binding_map;
+	binding_map[std::make_pair(0, 0)] = ui::FontAtlas::max_pages;
+	ShaderSetOptionalMap optionals;
+	optionals[std::make_pair(0, 0)] = true;
+	optionals[std::make_pair(0, 2)] = true;
 
 	ResourceHandle<Shader> shader = ResourceManager::instance().load<Shader>("shaders/ui_shader.slang", {
 		.device = device,
@@ -89,7 +92,8 @@ ResourceHandle<Shader> Renderer::create_ui_shader(const Device& device)
 				.name = "frag_main"
 			},
 		},
-		.runtime_array_sizes = &binding_map
+		.runtime_array_sizes = &binding_map,
+		.optionals = &optionals
 	});
 
 	if (!shader) log::fatal("Pipeline: could not get UI shader.");
@@ -393,21 +397,38 @@ void Renderer::record_command_buffer(u64 image_index)
 		cmd_bfr.setScissor(0, scissor);
 		for (const UIDrawCmd& ui_draw : frame.ui_draws)
 		{
-			const Text& text = *ui_draw.text;
+			if (ui_draw.text)
+			{
+			}
+			else
+			{
+			}
+
+			vk::DescriptorSet set = ui_draw.text
+				? ui_draw.text->descriptor_set(curr_frame_)
+				: ui_draw.material->descriptor_set(curr_frame_);
+
+			u32 vertex_count = ui_draw.text
+				? ui_draw.text->vertex_count()
+				: ui_draw.quad->vertex_count();
+
+			const GpuBuffer& buffer = ui_draw.text
+				? ui_draw.text->vertex_buffer(curr_frame_)
+				: ui_draw.quad->vertex_buffer(curr_frame_);
 
 			cmd_bfr.bindDescriptorSets(
 				vk::PipelineBindPoint::eGraphics,
 				ui_pipeline_.layout(),
 				ui_set,
-				text.descriptor_set(curr_frame_),
+				set,
 				nullptr
 			);
 
-			cmd_bfr.pushConstants<UIPushConstants>(
+			cmd_bfr.pushConstants<ui::PushConstants>(
 				ui_pipeline_.layout(),
 				ui_shader_->description().push_constants->stageFlags,
 				0,
-				UIPushConstants {
+				ui::PushConstants {
 					.model = ui_draw.model,
 					.screen_size = {
 						swapchain_.extent().width,
@@ -416,8 +437,8 @@ void Renderer::record_command_buffer(u64 image_index)
 				}
 			);
 
-			cmd_bfr.bindVertexBuffers(0, *text.vertex_buffer(curr_frame_).buffer, {0});
-			cmd_bfr.draw(text.vertex_count(), 1, 0, 0);
+			cmd_bfr.bindVertexBuffers(0, *buffer.buffer, {0});
+			cmd_bfr.draw(vertex_count, 1, 0, 0);
 		}
 	}
 
@@ -506,19 +527,40 @@ void Renderer::draw(
 }
 
 void Renderer::draw(
-	std::shared_ptr<Text> text,
-	const UITransform& transform
+	std::shared_ptr<ui::Text> text,
+	const ui::Transform& transform
 )
 {
 	if (!text) return;
 
 	UIDrawCmd ui_draw_cmd {
 		.text = std::move(text),
+		.quad = nullptr,
+		.material = nullptr,
 		.model = transform.matrix()
 	};
 
 	pending_ui_draws_.emplace_back(std::move(ui_draw_cmd));
 }
+
+void Renderer::draw(
+	std::shared_ptr<ui::Quad> quad,
+	std::shared_ptr<ui::Material> material,
+	const ui::Transform& transform
+)
+{
+	if (!quad || !material) return;
+
+	UIDrawCmd ui_draw_cmd {
+		.text = nullptr,
+		.quad = std::move(quad),
+		.material = std::move(material),
+		.model = transform.matrix()
+	};
+
+	pending_ui_draws_.emplace_back(std::move(ui_draw_cmd));
+}
+
 
 void Renderer::draw_frame()
 {

@@ -6,8 +6,9 @@
 #include "gfx/gpu_assets.hpp"
 #include "gfx/renderer.hpp"
 #include "gfx/window.hpp"
-#include "gfx/text.hpp"
+#include "gfx/ui/text.hpp"
 #include "core/log.hpp"
+#include "gfx/ui/material.hpp"
 #include <algorithm>
 
 using namespace fluffy_fox;
@@ -40,7 +41,7 @@ int main()
 {
 	setup_logger();
 
-	const u8 frames_in_flight = 2;
+	const u8 frames_in_flight = 3;
 #ifdef DEBUG
 	constexpr const bool validation_layers = true;
 #else
@@ -57,6 +58,7 @@ int main()
 		validation_layers
 	);
 
+	// TODO renderer.loader().(something) and loader is a different class
 	gfx::GpuAssets loader(renderer);
 
 	gfx::Model togore = loader.load_model("models/togore/scene.gltf");
@@ -67,19 +69,19 @@ int main()
 
 	float angle = 0.0f;
 
-	gfx::UITransform fps_counter_transform {
+	gfx::ui::Transform fps_counter_transform {
 		.position = {20, 20},
 		.scale = {0.2, 0.2},
 		.angle = 0
 	};
 
-	gfx::UITransform text_transform {
+	gfx::ui::Transform text_transform {
 		.position = {200, 200},
 		.scale = {1, 1},
 		.angle = glm::half_pi<float>() / 2
 	};
 
-	gfx::UITransform text_2_transform {
+	gfx::ui::Transform text_2_transform {
 		.position = {1200, 800},
 		.scale = {1, 0.66},
 		.angle = -glm::half_pi<float>() / 3
@@ -108,6 +110,33 @@ int main()
 		.rotation = {0, 0, 0},
 		.scale = {1.0, 1.0, 1.0}
 	};
+
+	gfx::ui::Transform ui_transform {
+		.position = {400, 300},
+		.scale = {1.0, 1.0},
+		.angle = 0
+	};
+
+	ResourceHandle<gfx::Texture> ui_texture = ResourceManager::load<gfx::Texture>(
+		"models/shia/ShiaPlushie.glb", gfx::Texture::GltfParams{
+			renderer.device(),
+			0
+		}
+	);
+
+	std::shared_ptr<gfx::ui::Material> ui_material = std::make_shared<gfx::ui::Material>(
+		renderer.device(),
+		**renderer.ui_allocator(),
+		renderer.frames_in_flight(),
+		std::move(ui_texture)
+	);
+
+	std::shared_ptr<gfx::ui::Quad> ui_quad = std::make_shared<gfx::ui::Quad>(
+		renderer.device(),
+		renderer.frames_in_flight(),
+		glm::vec2 { 0, 0 },
+		glm::vec2 { 300, 100}
+	);
 
 	renderer.set_clear_color({0.00, 0.75, 1.00});
 	// renderer.set_clear_color({0.00, 0.00, 0.00});
@@ -167,17 +196,17 @@ int main()
 	float sensitivity = 0.002f;
 	float speed = 2.00;
 
-	std::shared_ptr<gfx::Text> fps_counter = loader.load_text(
+	std::shared_ptr<gfx::ui::Text> fps_counter = loader.load_text(
 		"fonts/LiberationSans-Bold.ttf",
 		"fps: -"
 	);
 
-	std::shared_ptr<gfx::Text> text = loader.load_text(
+	std::shared_ptr<gfx::ui::Text> text = loader.load_text(
 		"fonts/LiberationSans-Regular.ttf",
 		"HEWWO! :3"
 	);
 
-	std::shared_ptr<gfx::Text> text_2 = loader.load_text(
+	std::shared_ptr<gfx::ui::Text> text_2 = loader.load_text(
 		"fonts/LiberationSans-Regular.ttf",
 		"so silly! >///<"
 	);
@@ -260,6 +289,8 @@ int main()
 		text_2->set_color({1, 1, 0, 1});
 		renderer.draw(text, text_transform);
 		renderer.draw(text_2, text_2_transform);
+
+		renderer.draw(ui_quad, ui_material, ui_transform);
 
 		renderer.draw_frame();
 
