@@ -124,7 +124,7 @@ int main()
 	renderer.set_clear_color({0.00, 0.75, 1.00});
 	// renderer.set_clear_color({0.00, 0.00, 0.00});
 
-	const u64 target_fps = 60;
+	const u64 target_fps = 360;
 	float delta_time = 0;
 	const u64 stat_cooldown = 1000000;
 	u64 stat_elapsed_curr = 0;
@@ -243,12 +243,18 @@ int main()
 		// 	.intensity = 0.25,
 		// });
 
-		renderer.add_point_light({
-			// .pos = {-2, 0, 0},
-			.pos = {2, 2, 0},
+		// renderer.add_light(gfx::PointLight {
+		// 	// .pos = {-2, 0, 0},
+		// 	.pos = {2, 2, 0},
+		// 	.color = {1, 1, 1},
+		// 	.intensity = 3.0,
+		// 	.radius = 100.0
+		// });
+
+		renderer.add_light(gfx::DirectionalLight {
+			.direction = {-1, -1, -1},
 			.color = {1, 1, 1},
-			.intensity = 3.0,
-			.radius = 100.0
+			.intensity = 2.0
 		});
 
 		// renderer.add_point_light({
@@ -313,7 +319,6 @@ int main()
 		if (stat_elapsed >= stat_cooldown)
 		{
 			last_fps_count = (double)frame_count / ((double)stat_elapsed_curr / 1000000.0);
-			// spdlog::info("fps: {:.1f}", last_fps_count);
 			stat_elapsed -= stat_cooldown;
 			stat_elapsed_curr = 0;
 			frame_count = 0;

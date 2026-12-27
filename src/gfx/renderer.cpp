@@ -177,6 +177,8 @@ std::vector<FrameData> Renderer::create_frames(u8 count)
 			.camera = UniformBuffer<Camera>(device_),
 			.point_lights = StorageBuffer<PointLight>(device_, max_lights), // TODO make way to dynamically add more lights (sync and resize to double)
 			.point_lights_count = UniformBuffer<u32>(device_),
+			.directional_lights = StorageBuffer<DirectionalLight>(device_, max_lights),
+			.directional_lights_count = UniformBuffer<u32>(device_),
 			.global_set = global_allocator_.allocate(),
 			.draws = {},
 			.ui_draws = {}
@@ -186,6 +188,8 @@ std::vector<FrameData> Renderer::create_frames(u8 count)
 			.write(0, frame.camera)
 			.write(1, frame.point_lights)
 			.write(2, frame.point_lights_count)
+			.write(3, frame.directional_lights)
+			.write(4, frame.directional_lights_count)
 			.update(device_, frame.global_set);
 
 		frames.emplace_back(std::move(frame));
@@ -592,12 +596,20 @@ void Renderer::draw_frame()
 	pending_draws_.clear();
 
 	frame.camera.set(camera_);
+
 	frame.point_lights_count.set(point_lights_.size());
 	for (u32 i = 0; i < point_lights_.size(); i++)
 	{
 		frame.point_lights.set(i, point_lights_[i]);
 	}
 	point_lights_.clear();
+
+	frame.directional_lights_count.set(directional_lights_.size());
+	for (u32 i = 0; i < directional_lights_.size(); i++)
+	{
+		frame.directional_lights.set(i, directional_lights_[i]);
+	}
+	directional_lights_.clear();
 
 	auto [result, image_index] = swapchain_.swapchain().acquireNextImage(
 		std::numeric_limits<u64>::max(),
@@ -660,7 +672,13 @@ void Renderer::draw_frame()
 	curr_frame_ = (curr_frame_ + 1) % frames_in_flight_;
 }
 
-void Renderer::add_point_light(const PointLight& point_light)
+void Renderer::add_light(const PointLight& point_light)
 {
 	point_lights_.emplace_back(point_light);
 }
+
+void Renderer::add_light(const DirectionalLight& directional_light)
+{
+	directional_lights_.emplace_back(directional_light);
+}
+

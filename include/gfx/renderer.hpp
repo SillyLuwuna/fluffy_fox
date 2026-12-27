@@ -2,6 +2,7 @@
 
 #include "gfx/world/camera.hpp"
 #include "gfx/descriptor_allocator.hpp"
+#include "gfx/world/directional_light.hpp"
 #include "gfx/world/material.hpp"
 #include "gfx/world/mesh.hpp"
 #include "gfx/world/transform.hpp"
@@ -54,6 +55,8 @@ namespace fluffy_fox::gfx
 		UniformBuffer<Camera> camera;
 		StorageBuffer<PointLight> point_lights;
 		UniformBuffer<u32> point_lights_count;
+		StorageBuffer<DirectionalLight> directional_lights;
+		UniformBuffer<u32> directional_lights_count;
 
 		vk::DescriptorSet global_set;
 
@@ -101,6 +104,7 @@ namespace fluffy_fox::gfx
 		std::vector<UIDrawCmd> pending_ui_draws_;
 		glm::vec3 clear_color_;
 		std::vector<PointLight> point_lights_;
+		std::vector<DirectionalLight> directional_lights_;
 
 		bool framebuffer_resized_;
 
@@ -167,7 +171,8 @@ namespace fluffy_fox::gfx
 
 		void set_clear_color(const glm::vec3& color);
 		void set_camera(const Camera& camera);
-		void add_point_light(const PointLight& point_light);
+		void add_light(const PointLight& point_light);
+		void add_light(const DirectionalLight& directional_light);
 
 		void draw(
 			const ResourceHandle<Mesh> mesh,

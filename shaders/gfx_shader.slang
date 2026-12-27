@@ -26,6 +26,13 @@ struct PointLight
 	float radius;
 };
 
+struct DirectionalLight
+{
+	float3 direction;
+	float3 color;
+	float intensity;
+};
+
 struct VSInput
 {
 	[[vk::location(0)]] float3 pos;
@@ -46,6 +53,8 @@ struct FSInput
 [[vk::binding(0, 0)]] ConstantBuffer<Camera> camera; // set 0, binding 0
 [[vk::binding(1, 0)]] StructuredBuffer<PointLight> point_lights; // set 0, binding 1
 [[vk::binding(2, 0)]] ConstantBuffer<uint32_t> point_lights_count; // set 0, binding 2
+[[vk::binding(3, 0)]] StructuredBuffer<DirectionalLight> directional_lights; // set 0, binding 3
+[[vk::binding(4, 0)]] ConstantBuffer<uint32_t> directional_lights_count; // set 0, binding 4
 
 [[vk::binding(0, 1)]] Sampler2D texture_color; // set 1, binding 0
 [[vk::binding(1, 1)]] ConstantBuffer<float3> tint_color; // set 1, binding 1
@@ -137,22 +146,60 @@ float3 get_specular(
 	return (D * G * F) / (4 * N_dot_L * N_dot_V);
 }
 
+inline float3 calc_light(
+	float3 albedo,
+	float3 light_color,
+	float light_intensity,
+	float roughness,
+	float metallic,
+	float3 N,
+	float3 V,
+	float3 L,
+	float N_dot_V, // for performance
+	float N_dot_L
+)
+{
+	float3 H = normalize(V + L);
+
+	float N_dot_H = max(dot(N, H), 0);
+	float V_dot_H = max(dot(V, H), 0);
+	float L_dot_H = max(dot(L, H), 0);
+
+	float3 diffuse = get_diffuse(
+		albedo,
+		roughness,
+		metallic,
+		L_dot_H,
+		N_dot_L,
+		N_dot_V
+	);
+
+	float3 specular = get_specular(
+		albedo,
+		roughness,
+		metallic,
+		N_dot_L,
+		N_dot_V,
+		N_dot_H,
+		V_dot_H
+	);
+
+	return (diffuse + specular) * N_dot_L * light_color * light_intensity;
+}
+
 [shader("fragment")]
 float4 frag_main(FSInput input) : SV_TARGET
 {
 	float4 tex_color = texture_color.Sample(input.texture_coord);
 	float3 albedo = tex_color.rgb * tint_color * input.color;
 
-	// float shininess = 16; // TODO bind shininess to model (could just be 8 + metallic * 256 or something)
-	// float3 ambient = {0.1, 0.1, 0.1}; // TODO UniformBuffer of ambient light
-
-	// float3 color = ambient * albedo;
 	float3 color = {0, 0, 0};
 
 	float roughness = max(material[0].roughness, 0.045);
 	float metallic = material[0].metallic;
 	float3 N = normalize(input.normal); // because input.normal gets interpolated
 	float3 V = normalize(camera.pos - input.world_pos);
+	float N_dot_V = max(dot(N, V), 1e-4);
 
 	for (int i = 0; i < point_lights_count; i++)
 	{
@@ -164,32 +211,21 @@ float4 frag_main(FSInput input) : SV_TARGET
 		float distance_squared = dot(L, L);
 		if (distance_squared >= radius_squared) continue;
 		L = L * rsqrt(distance_squared); // normalization while extracting distance_squared;
-		float3 H = normalize(V + L);
 
 		float N_dot_L = dot(N, L);
 		if (N_dot_L <= 0.0) continue;
-		float N_dot_V = max(dot(N, V), 1e-4); // prevent division by 0
-		float N_dot_H = max(dot(N, H), 0);
-		float V_dot_H = max(dot(V, H), 0);
-		float L_dot_H = max(dot(L, H), 0);
 
-		float3 diffuse = get_diffuse(
+		float3 lighting = calc_light(
 			albedo,
+			light.color,
+			light.intensity,
 			roughness,
 			metallic,
-			L_dot_H,
-			N_dot_L,
-			N_dot_V
-		);
-
-		float3 specular = get_specular(
-			albedo,
-			roughness,
-			metallic,
-			N_dot_L,
+			N,
+			V,
+			L,
 			N_dot_V,
-			N_dot_H,
-			V_dot_H
+			N_dot_L
 		);
 
 		// physically based attenuation mixed with radius falloff
@@ -197,12 +233,32 @@ float4 frag_main(FSInput input) : SV_TARGET
 		float light_window = saturate(1.0 - (window_ratio * window_ratio));
 		float attenuation = (light_window * light_window) / max(distance_squared, 1e-4);
 
-		color += (diffuse + specular) * N_dot_L * light.color * light.intensity * attenuation;
+		color += lighting * attenuation;
+	}
 
-	// 	float3 diffuse = albedo * light.color * N_dot_L;
-	// 	float3 specular = light.color * pow(N_dot_H, shininess) * (N_dot_L > 0.0 ? 1.0 : 0.0);
+	for (int i = 0; i < directional_lights_count; i++)
+	{
+		DirectionalLight light = directional_lights[i];
 
-	// 	color += (diffuse + specular) * light.intensity;
+		float3 L = -normalize(light.direction);
+
+		float N_dot_L = dot(N, L);
+		if (N_dot_L <= 0.0) continue;
+
+		float3 lighting = calc_light(
+			albedo,
+			light.color,
+			light.intensity,
+			roughness,
+			metallic,
+			N,
+			V,
+			L,
+			N_dot_V,
+			N_dot_L
+		);
+
+		color += lighting;
 	}
 
 	return float4(color, 1.0);
