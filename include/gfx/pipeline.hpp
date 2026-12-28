@@ -82,7 +82,7 @@ namespace fluffy_fox::gfx
 		vk::raii::Pipeline create_pipeline(
 			const Device& device,
 			const Shader& shader,
-			const Swapchain& swapchain,
+			vk::Format format,
 			const PipelineOpts& opts
 		) const;
 
@@ -131,7 +131,7 @@ namespace fluffy_fox::gfx
 
 		static vk::PipelineRenderingCreateInfo get_pipeline_rendering_create_info(
 			const Device& device,
-			const Swapchain& swapchain,
+			const vk::Format* format,
 			bool depth_testing_enabled
 		);
 

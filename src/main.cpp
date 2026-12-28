@@ -41,7 +41,7 @@ int main()
 {
 	setup_logger();
 
-	const u8 frames_in_flight = 3;
+	const u32 frames_in_flight = 3;
 #ifdef DEBUG
 	constexpr const bool validation_layers = true;
 #else

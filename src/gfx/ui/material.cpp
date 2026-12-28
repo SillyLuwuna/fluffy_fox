@@ -7,7 +7,7 @@ namespace fluffy_fox::gfx::ui
 Material::Material(
 	const Device& device,
 	DescriptorAllocator& allocator,
-	u8 frames_in_flight,
+	u32 frames_in_flight,
 	ResourceHandle<Texture> texture,
 	glm::vec4 color
 ) :
@@ -24,7 +24,7 @@ std::vector<MaterialFrame> Material::init_frames() const
 	std::vector<MaterialFrame> frames;
 	frames.reserve(frames_in_flight_);
 
-	for (u8 i = 0; i < frames_in_flight_; i++)
+	for (u32 i = 0; i < frames_in_flight_; i++)
 	{
 		frames.push_back({
 			.descriptor = allocator_.allocate(),
@@ -45,7 +45,7 @@ std::vector<MaterialFrame> Material::init_frames() const
 
 void Material::set_color(glm::vec4 color)
 {
-	for (u8 i = 0; i < frames_in_flight_; i++)
+	for (u32 i = 0; i < frames_in_flight_; i++)
 	{
 		frames_[i].color_dirty = true;
 	}
@@ -53,7 +53,7 @@ void Material::set_color(glm::vec4 color)
 	color_ = color;
 }
 
-vk::DescriptorSet Material::descriptor_set(u8 frame_num) const
+vk::DescriptorSet Material::descriptor_set(u32 frame_num) const
 {
 	const MaterialFrame& frame = frames_[frame_num];
 	if (frame.color_dirty)

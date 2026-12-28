@@ -6,13 +6,13 @@ using namespace fluffy_fox::gfx;
 
 Pipeline::Pipeline(
 	const Device& device,
-	const Swapchain& swapchain,
+	const RenderTarget& render_target,
 	ResourceHandle<Shader> shader,
 	const PipelineOpts& opts
 ) :
 	opts_(opts),
 	pipeline_layout_(create_pipeline_layout(device, *shader)),
-	pipeline_(create_pipeline(device, *shader, swapchain, opts))
+	pipeline_(create_pipeline(device, *shader, swapchain.format(), opts))
 { }
 
 vk::raii::PipelineLayout Pipeline::create_pipeline_layout(
@@ -53,7 +53,7 @@ vk::raii::DescriptorSetLayout Pipeline::create_descriptor_set_layout(
 vk::raii::Pipeline Pipeline::create_pipeline(
 	const Device& device,
 	const Shader& shader,
-	const Swapchain& swapchain,
+	vk::Format format,
 	const PipelineOpts& opts
 ) const
 {
@@ -95,7 +95,7 @@ vk::raii::Pipeline Pipeline::create_pipeline(
 	vk::PipelineRenderingCreateInfo pipeline_gfx_create_info =
 		get_pipeline_rendering_create_info(
 			device,
-			swapchain,
+			&format,
 			opts.depth_testing
 		);
 
@@ -225,7 +225,8 @@ vk::PipelineMultisampleStateCreateInfo Pipeline::get_multisampler(
 )
 {
 	return {
-		.rasterizationSamples = enabled ? device.msaa_sample_count() : vk::SampleCountFlagBits::e1,
+		// FIXME sync msaa sample count with render target
+		.rasterizationSamples = enabled ? /* device.msaa_sample_count() */ : vk::SampleCountFlagBits::e1,
 		.sampleShadingEnable = enabled, // PERF slow but better quality multi sampling
 		.minSampleShading = 0.2f
 	};
@@ -276,13 +277,13 @@ vk::PipelineColorBlendStateCreateInfo Pipeline::get_color_blend(
 
 vk::PipelineRenderingCreateInfo Pipeline::get_pipeline_rendering_create_info(
 	const Device& device,
-	const Swapchain& swapchain,
+	const vk::Format* format,
 	bool depth_testing_enabled
 )
 {
 	return {
 		.colorAttachmentCount = 1,
-		.pColorAttachmentFormats = &swapchain.surface_format().format,
+		.pColorAttachmentFormats = format,
 		.depthAttachmentFormat = depth_testing_enabled ? device.depth_format() : vk::Format::eUndefined
 	};
 }

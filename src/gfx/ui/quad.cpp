@@ -5,7 +5,7 @@ namespace fluffy_fox::gfx::ui
 {
 Quad::Quad(
 	const Device& device,
-	u8 frames_in_flight,
+	u32 frames_in_flight,
 	float width,
 	float height
 ) :
@@ -40,7 +40,7 @@ std::vector<QuadFrame> Quad::init_frames() const
 	std::vector<QuadFrame> frames;
 	frames.reserve(frames_in_flight_);
 
-	for (u8 i = 0; i < frames_in_flight_; i++)
+	for (u32 i = 0; i < frames_in_flight_; i++)
 	{
 		frames.push_back({
 			.vertex_buffer = Gpu::upload<ui::Vertex>(
@@ -57,7 +57,7 @@ std::vector<QuadFrame> Quad::init_frames() const
 	return frames;
 }
 
-const GpuBuffer& Quad::vertex_buffer(u8 frame_num) const
+const GpuBuffer& Quad::vertex_buffer(u32 frame_num) const
 {
 	const QuadFrame& frame = frames_[frame_num];
 	if (frame.vertex_dirty)

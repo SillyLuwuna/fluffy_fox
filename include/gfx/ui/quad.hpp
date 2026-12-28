@@ -35,7 +35,7 @@ namespace fluffy_fox::gfx::ui
 	{
 	private:
 		const Device& device_;
-		u8 frames_in_flight_;
+		u32 frames_in_flight_;
 
 		std::vector<ui::Vertex> mesh_;
 		std::vector<QuadFrame> frames_;
@@ -46,12 +46,12 @@ namespace fluffy_fox::gfx::ui
 	public:
 		Quad(
 			const Device& device,
-			u8 frames_in_flight,
+			u32 frames_in_flight,
 			float width,
 			float height
 		);
 
-		const GpuBuffer& vertex_buffer(u8 frame) const;
+		const GpuBuffer& vertex_buffer(u32 frame) const;
 		constexpr u64 vertex_count() const { return 6; }
 	};
 }

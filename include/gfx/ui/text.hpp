@@ -27,7 +27,7 @@ namespace fluffy_fox::gfx::ui
 	private:
 		const Device& device_;
 		DescriptorAllocator& allocator_;
-		u8 frames_in_flight_;
+		u32 frames_in_flight_;
 		ResourceHandle<Font> font_;
 
 		std::vector<Vertex> vertex_data_;
@@ -40,7 +40,7 @@ namespace fluffy_fox::gfx::ui
 		Text(
 			const Device& device,
 			DescriptorAllocator& allocator,
-			u8 frames_in_flight,
+			u32 frames_in_flight,
 			const std::string& font_path,
 			std::string text,
 			glm::vec4 color = {1, 1, 1, 1}
@@ -49,8 +49,8 @@ namespace fluffy_fox::gfx::ui
 		void set_text(std::string text);
 		void set_color(glm::vec4 color);
 
-		vk::DescriptorSet descriptor_set(u8 frame) const;
-		const GpuBuffer& vertex_buffer(u8 frame) const;
+		vk::DescriptorSet descriptor_set(u32 frame) const;
+		const GpuBuffer& vertex_buffer(u32 frame) const;
 		u64 vertex_count() const;
 	};
 }

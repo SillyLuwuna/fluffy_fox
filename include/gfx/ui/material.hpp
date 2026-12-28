@@ -26,7 +26,7 @@ namespace fluffy_fox::gfx::ui
 	private:
 		const Device& device_;
 		DescriptorAllocator& allocator_;
-		u8 frames_in_flight_;
+		u32 frames_in_flight_;
 		ResourceHandle<Texture> texture_;
 
 		glm::vec4 color_;
@@ -38,13 +38,13 @@ namespace fluffy_fox::gfx::ui
 		Material(
 			const Device& device,
 			DescriptorAllocator& allocator,
-			u8 frames_in_flight,
+			u32 frames_in_flight,
 			ResourceHandle<Texture> texture,
 			glm::vec4 color = {1, 1, 1, 1}
 		);
 
 		void set_color(glm::vec4 color);
 
-		vk::DescriptorSet descriptor_set(u8 frame) const;
+		vk::DescriptorSet descriptor_set(u32 frame) const;
 	};
 }

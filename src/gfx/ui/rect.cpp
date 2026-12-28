@@ -6,7 +6,7 @@ namespace fluffy_fox::gfx::ui
 Rect::Rect(
 	const Device& device,
 	DescriptorAllocator& allocator,
-	u8 frames_in_flight,
+	u32 frames_in_flight,
 	const std::string& texture_path,
 	float width,
 	float height

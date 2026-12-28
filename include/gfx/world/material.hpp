@@ -35,7 +35,7 @@ namespace fluffy_fox::gfx
 		DescriptorAllocator& allocator_;
 		ResourceHandle<GltfFile> gltf_file_;
 		i32 material_idx_;
-		u8 frames_in_flight_;
+		u32 frames_in_flight_;
 		glm::vec3 pre_load_tint_;
 
 		ResourceHandle<Texture> texture_;
@@ -45,7 +45,7 @@ namespace fluffy_fox::gfx
 
 		bool is_loaded_version_;
 
-		std::vector<MaterialFrame> create_frames(u8 frames_in_flight, glm::vec3 tint) const;
+		std::vector<MaterialFrame> create_frames(u32 frames_in_flight, glm::vec3 tint) const;
 
 	protected:
 		bool do_load() override;
@@ -57,7 +57,7 @@ namespace fluffy_fox::gfx
 			const Device& device;
 			DescriptorAllocator& allocator;
 			i32 material_idx;
-			u8 frames_in_flight;
+			u32 frames_in_flight;
 			glm::vec3 tint = {1, 1, 1};
 
 			std::string key() const {
@@ -69,7 +69,7 @@ namespace fluffy_fox::gfx
 		{
 			const Device& device;
 			DescriptorAllocator& allocator;
-			u8 frames_in_flight;
+			u32 frames_in_flight;
 			ResourceHandle<Texture> texture;
 			float roughness = 0.7;
 			float metallic = 0.1;
@@ -88,12 +88,12 @@ namespace fluffy_fox::gfx
 
 		inline const Texture& texture() const { return *texture_; }
 
-		inline glm::vec3 tint(u8 frame) const { return frames_[frame].tint.get(); }
+		inline glm::vec3 tint(u32 frame) const { return frames_[frame].tint.get(); }
 		// FIXME doesn't permanently set tint
 		// if someone has blue tint, then sets red for a single frame, only that frame
 		// will be red.
-		inline void set_tint(u8 frame, glm::vec3 tint) { frames_[frame].tint.set(tint); }
-		inline const vk::DescriptorSet descriptor_set(u8 frame) const { return frames_[frame].descriptor; }
+		inline void set_tint(u32 frame, glm::vec3 tint) { frames_[frame].tint.set(tint); }
+		inline const vk::DescriptorSet descriptor_set(u32 frame) const { return frames_[frame].descriptor; }
 	};
 }
 

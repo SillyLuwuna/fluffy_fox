@@ -77,8 +77,8 @@ namespace fluffy_fox::gfx
 		static constexpr u32 material_set = 1;
 		static constexpr u32 ui_set = 0;
 
-		u8 frames_in_flight_;
-		u8 curr_frame_;
+		u32 frames_in_flight_;
+		u32 curr_frame_;
 
 		Window& window_;
 		Instance instance_;
@@ -114,7 +114,7 @@ namespace fluffy_fox::gfx
 		static std::optional<DescriptorAllocator> create_allocator(
 			const Device& device,
 			const Shader& shader,
-			u8 frames_in_flight
+			u32 frames_in_flight
 		);
 
 		static Pipeline create_gfx_pipeline(
@@ -129,11 +129,11 @@ namespace fluffy_fox::gfx
 			ResourceHandle<Shader> shader
 		);
 
-		std::vector<FrameData> create_frames(u8 count);
-		std::vector<Command> create_commands(const Device& device, u8 max_frames_in_flight) const;
-		std::vector<vk::raii::Semaphore> create_present_complete_semaphores(const Device& device, u8 max_frames_in_flight);
+		std::vector<FrameData> create_frames(u32 count);
+		std::vector<Command> create_commands(const Device& device, u32 max_frames_in_flight) const;
+		std::vector<vk::raii::Semaphore> create_present_complete_semaphores(const Device& device, u32 max_frames_in_flight);
 		std::vector<vk::raii::Semaphore> create_render_finished_semaphores(const Device& device, u64 swapchain_image_count);
-		std::vector<vk::raii::Fence> create_in_flight_fences(const Device& device, u8 max_frames_in_flight);
+		std::vector<vk::raii::Fence> create_in_flight_fences(const Device& device, u32 max_frames_in_flight);
 
 		void recreate_swapchain();
 		void record_command_buffer(u64 image_index);
@@ -151,7 +151,7 @@ namespace fluffy_fox::gfx
 			Window& window,
 			const std::string& app_name,
 			Instance::Version version,
-			u8 frames_in_flight,
+			u32 frames_in_flight,
 			bool enable_validation_layers = false
 		);
 		~Renderer();
@@ -166,8 +166,8 @@ namespace fluffy_fox::gfx
 				? std::optional<DescriptorAllocator*>(&*ui_allocator_)
 				: std::optional<DescriptorAllocator*>(std::nullopt);
 		}
-		inline u8 frame() const { return curr_frame_; }
-		inline u8 frames_in_flight() const { return frames_in_flight_; }
+		inline u32 frame() const { return curr_frame_; }
+		inline u32 frames_in_flight() const { return frames_in_flight_; }
 
 		void set_clear_color(const glm::vec3& color);
 		void set_camera(const Camera& camera);

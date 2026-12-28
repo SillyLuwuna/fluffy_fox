@@ -11,7 +11,7 @@ Renderer::Renderer(
 	Window& window,
 	const std::string& app_name,
 	Instance::Version version,
-	u8 frames_in_flight,
+	u32 frames_in_flight,
 	bool enable_validation_layers
 ) :
 	frames_in_flight_(frames_in_flight),
@@ -20,7 +20,7 @@ Renderer::Renderer(
 	instance_(app_name, version, enable_validation_layers),
 	surface_(window.create_surface(instance_)),
 	device_(instance_, surface_),
-	swapchain_(device_, window_, surface_),
+	swapchain_(device_, frames_in_flight_, window_.framebuffer_size(), surface_), // frames_in_flight gets corrected here
 	gfx_shader_(create_gfx_shader(device_)),
 	gfx_pipeline_(create_gfx_pipeline(device_, swapchain_, gfx_shader_)),
 	ui_shader_(create_ui_shader(device_)),
@@ -29,16 +29,16 @@ Renderer::Renderer(
 		device_,
 		gfx_shader_->description().descriptor_sets[global_set],
 		gfx_shader_->description().descriptor_set_bindings[global_set],
-		frames_in_flight
+		frames_in_flight_
 	),
 	material_allocator_(
 		device_,
 		gfx_shader_->description().descriptor_sets[material_set],
 		gfx_shader_->description().descriptor_set_bindings[material_set],
-		frames_in_flight
+		frames_in_flight_
 	),
-	ui_allocator_(create_allocator(device_, *ui_shader_, frames_in_flight)),
-	frames_(create_frames(frames_in_flight)),
+	ui_allocator_(create_allocator(device_, *ui_shader_, frames_in_flight_)),
+	frames_(create_frames(frames_in_flight_)),
 	render_finished_semaphores_(create_render_finished_semaphores(
 		device_,
 		swapchain_.images().size()
@@ -104,7 +104,7 @@ ResourceHandle<Shader> Renderer::create_ui_shader(const Device& device)
 std::optional<DescriptorAllocator> Renderer::create_allocator(
 	const Device& device,
 	const Shader& shader,
-	u8 frames_in_flight
+	u32 frames_in_flight
 )
 {
 	if (shader.description().descriptor_sets.empty()) return std::nullopt;
@@ -159,7 +159,7 @@ Pipeline Renderer::create_ui_pipeline(
 	return Pipeline(device, swapchain, std::move(shader), opts);
 }
 
-std::vector<FrameData> Renderer::create_frames(u8 count)
+std::vector<FrameData> Renderer::create_frames(u32 count)
 {
 	std::vector<FrameData> frames;
 	frames.reserve(count);
@@ -168,7 +168,7 @@ std::vector<FrameData> Renderer::create_frames(u8 count)
 		.flags = vk::FenceCreateFlagBits::eSignaled
 	};
 
-	for (u8 i = 0; i < count; i++)
+	for (u32 i = 0; i < count; i++)
 	{
 		FrameData frame {
 			.in_flight_fence = vk::raii::Fence(device_.logical(), fence_info),
@@ -223,7 +223,8 @@ void Renderer::recreate_swapchain()
 	// PERF slow, instead of waiting, just pass the old swapchain as oldSwapchain in the new swapchain
 	// and destroy the old swapchain as soon as we're finished using it
 	device_.logical().waitIdle();
-	swapchain_.recreate(device_, window_, surface_);
+	swapchain_.recreate(device_, window_.framebuffer_size(), surface_);
+	// FIXME give the swapchain image again to the pipeline
 	render_finished_semaphores_ = create_render_finished_semaphores(device_, swapchain_.images().size());
 }
 
@@ -310,11 +311,9 @@ void Renderer::record_command_buffer(u64 image_index)
 
 	vk::Viewport viewport {
 		.x = 0.0f,
-		// .y = 0.0f,
 		.y = static_cast<float>(swapchain_.extent().height), // because of glm, to flip Y coordinate
 		.width = static_cast<float>(swapchain_.extent().width),
 		.height = -static_cast<float>(swapchain_.extent().height), // minus sign because of glm, which assumes Y coordinate is flipped
-		// .height = static_cast<float>(swapchain.extent().height),
 		.minDepth = 0.0f,
 		.maxDepth = 1.0f
 	};
@@ -327,7 +326,7 @@ void Renderer::record_command_buffer(u64 image_index)
 	cmd_bfr.setViewport(0, viewport);
 	cmd_bfr.setScissor(0, scissor);
 
-	cmd_bfr.bindDescriptorSets( // PERF no need to bind this a second time if nothing changed
+	cmd_bfr.bindDescriptorSets(
 		vk::PipelineBindPoint::eGraphics,
 		gfx_pipeline_.layout(),
 		global_set,
@@ -360,7 +359,7 @@ void Renderer::record_command_buffer(u64 image_index)
 		cmd_bfr.drawIndexed(mesh.index_count(), 1, 0, 0, 0);
 	}
 
-	command.command_buffer().endRendering();
+	cmd_bfr.endRendering();
 
 	vk::RenderingAttachmentInfo ui_color_attachment_info = {
 		.imageView = swapchain_.color().view,
@@ -392,7 +391,7 @@ void Renderer::record_command_buffer(u64 image_index)
 		.pDepthAttachment = ui_pipeline_.opts().depth_testing ? &ui_depth_attachment_info : nullptr
 	};
 
-	command.command_buffer().beginRendering(ui_info);
+	cmd_bfr.beginRendering(ui_info);
 
 	if (ui_allocator_.has_value())
 	{
@@ -401,13 +400,6 @@ void Renderer::record_command_buffer(u64 image_index)
 		cmd_bfr.setScissor(0, scissor);
 		for (const UIDrawCmd& ui_draw : frame.ui_draws)
 		{
-			if (ui_draw.text)
-			{
-			}
-			else
-			{
-			}
-
 			vk::DescriptorSet set = ui_draw.text
 				? ui_draw.text->descriptor_set(curr_frame_)
 				: ui_draw.material->descriptor_set(curr_frame_);
@@ -446,7 +438,7 @@ void Renderer::record_command_buffer(u64 image_index)
 		}
 	}
 
-	command.command_buffer().endRendering();
+	cmd_bfr.endRendering();
 
 	command.transition_image_layout(
 		swapchain_.images()[image_index],
