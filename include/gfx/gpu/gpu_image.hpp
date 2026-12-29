@@ -18,9 +18,9 @@ namespace fluffy_fox::gfx
 		u32 height;
 		u32 mip_levels;
 		vk::ImageUsageFlags usage;
-		vk::ImageLayout layout;
-		vk::PipelineStageFlags2 stage;
-		vk::AccessFlags access;
+		// vk::ImageLayout layout;
+		// vk::PipelineStageFlags2 stage;
+		// vk::AccessFlags2 access;
 
 		static GpuImage empty()
 		{
@@ -33,9 +33,9 @@ namespace fluffy_fox::gfx
 				.height = 0,
 				.mip_levels = 0,
 				.usage = static_cast<vk::ImageUsageFlags>(0),
-				.layout = vk::ImageLayout::eUndefined,
-				.stage = static_cast<vk::PipelineStageFlags2>(0),
-				.access = static_cast<vk::AccessFlags>(0)
+				// .layout = vk::ImageLayout::eUndefined,
+				// .stage = vk::PipelineStageFlagBits2::eNone,
+				// .access = vk::AccessFlagBits2::eNone
 			};
 		}
 

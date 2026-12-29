@@ -3,6 +3,7 @@
 #include "gfx/device.hpp"
 #include "gfx/gpu/gpu_buffer.hpp"
 #include "gfx/gpu/gpu_image.hpp"
+#include "gfx/render_graph/render_target.hpp"
 
 #include <vulkan/vulkan_raii.hpp>
 
@@ -34,6 +35,8 @@ namespace fluffy_fox::gfx
 
 		inline vk::raii::CommandBuffer& command_buffer() { return command_buffer_; }
 
+		void end_rendering();
+
 		void copy_buffer(
 			GpuBuffer& dst_buffer,
 			const GpuBuffer& src_buffer,
@@ -59,6 +62,13 @@ namespace fluffy_fox::gfx
 			u32 mip_levels
 		);
 
+		void transition_image_layout(
+			const RenderTargetNode& target,
+			vk::ImageLayout new_layout,
+			vk::AccessFlags2 dst_access_mask,
+			vk::PipelineStageFlags2 dst_stage_mask
+		);
+
 		void buffer_barrier(
 			vk::Buffer buffer,
 			vk::AccessFlags2 src_access_mask,
@@ -68,6 +78,10 @@ namespace fluffy_fox::gfx
 		);
 
 		void generate_mipmaps(GpuImage& image);
+
+		void begin_rendering(const vk::RenderingInfo& render_info);
+		void set_viewport(const vk::Viewport& viewport);
+		void set_scissor(const vk::Rect2D& scissor);
 
 		void begin();
 		void end();

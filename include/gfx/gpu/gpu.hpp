@@ -113,7 +113,11 @@ namespace fluffy_fox::gfx
 				.format = format,
 				.width = width,
 				.height = height,
-				.mip_levels = mip_levels
+				.mip_levels = mip_levels,
+				.usage = usage,
+				// .layout = vk::ImageLayout::eUndefined,
+				// .stage = vk::PipelineStageFlagBits2::eNone,
+				// .access = vk::AccessFlagBits2::eNone,
 			};
 		}
 

@@ -21,7 +21,6 @@ namespace fluffy_fox::gfx
 {
 	using namespace fluffy_fox::gfx;
 
-	// TODO should work for .png / .jpg / etc... files
 	// TODO merge image and gltf loading?
 	class Texture : public Resource
 	{

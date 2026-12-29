@@ -34,6 +34,11 @@ Command::Command(Command&& other) :
 	command_buffer_(std::move(other.command_buffer_))
 { }
 
+void Command::end_rendering()
+{
+	command_buffer_.endRendering();
+}
+
 void Command::copy_buffer(
 	GpuBuffer& dst_buffer,
 	const GpuBuffer& src_buffer,
@@ -115,6 +120,26 @@ void Command::transition_image_layout(
 	};
 
 	command_buffer_.pipelineBarrier2(dependency_info);
+}
+
+void Command::transition_image_layout(
+	const RenderTargetNode& target,
+	vk::ImageLayout new_layout,
+	vk::AccessFlags2 dst_access_mask,
+	vk::PipelineStageFlags2 dst_stage_mask
+)
+{
+	transition_image_layout(
+		target.image,
+		target.layout,
+		new_layout,
+		target.access,
+		dst_access_mask,
+		target.stage,
+		dst_stage_mask,
+		target.aspect,
+		1
+	);
 }
 
 void Command::buffer_barrier(
@@ -278,4 +303,19 @@ void Command::begin()
 void Command::end()
 {
 	command_buffer_.end();
+}
+
+void Command::begin_rendering(const vk::RenderingInfo& render_info)
+{
+	command_buffer_.beginRendering(render_info);
+}
+
+void Command::set_viewport(const vk::Viewport& viewport)
+{
+	command_buffer_.setViewport(0, viewport);
+}
+
+void Command::set_scissor(const vk::Rect2D& scissor)
+{
+	command_buffer_.setScissor(0, scissor);
 }
