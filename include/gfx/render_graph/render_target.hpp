@@ -48,7 +48,8 @@ namespace fluffy_fox::gfx
 				.layout = vk::ImageLayout::eUndefined,
 				.stage = vk::PipelineStageFlagBits2::eNone,
 				.access = vk::AccessFlagBits2::eNone,
-				.msaa_image = std::nullopt
+				.msaa_image = std::nullopt,
+				.discard_depth_buffer_cache = std::nullopt
 			};
 		}
 

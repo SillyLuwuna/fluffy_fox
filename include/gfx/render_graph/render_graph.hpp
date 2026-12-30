@@ -50,7 +50,7 @@ namespace fluffy_fox::gfx
 
 		std::vector<vk::raii::Semaphore> render_finished_semaphores_;
 
-		std::unordered_map<PipelineOpts, Pipeline> pipelines_;
+		std::unordered_map<PipelineOpts, Pipeline> pipelines_; // TODO pipeline aren't being removed when they stop being used
 
 		std::vector<FrameData> frames_;
 		u32 curr_frame_;

@@ -1,4 +1,5 @@
 #include "gfx/render_graph/render_graph.hpp"
+#include "gfx/gpu/gpu_image2.hpp"
 #include "gfx/gpu/gpu.hpp"
 #include <queue>
 
@@ -388,6 +389,21 @@ GpuImage& RenderGraph::msaa_image(
 
 	if (!node.msaa_image)
 	{
+		vk::ImageCreateInfo info {
+			.imageType = vk::ImageType::e2D,
+			.format = node.format,
+			.extent = {node.extent.width, node.extent.height, 1},
+			.mipLevels = 1,
+			.arrayLayers = 1,
+			.samples = msaa_samples,
+			.tiling = vk::ImageTiling::eOptimal,
+			.usage = is_color ? color_usage : depth_usage,
+			.sharingMode = vk::SharingMode::eExclusive
+		};
+		GpuImage2 msaa_image = gpu_.create_image(
+			info,
+			vk::MemoryPropertyFlagBits::eDeviceLocal
+		);
 		node.msaa_image = Gpu::create_image(
 			device_,
 			node.extent.width,
@@ -652,13 +668,17 @@ void RenderGraph::record_command(FrameData& frame)
 				cmd.bind_pipeline(*bound_pipeline);
 			}
 
-			// look up each input (draw -> pass -> graph)
+			// look up each draw input (draw -> pass -> graph)
+
 			// copy values to uniform buffers / buffers
+
 			// for each set (from reflection):
 			//		build key
 			//		get or create & write the set
 			//		bind if the set or offset differs
+
 			// push constants
+
 			// bind vertex/index buffers if different
 			// draw
 		}

@@ -37,13 +37,7 @@ namespace fluffy_fox
 			other.resource_manager_ = nullptr;
 		}
 
-		ResourceHandle& operator=(ResourceHandle&& other)
-		{
-			resource_id_ = std::move(other.resource_id_);
-			resource_manager_ = other.resource_manager_;
-			other.resource_manager_ = nullptr;
-			return *this;
-		}
+		ResourceHandle& operator=(ResourceHandle&& other);
 
 		inline bool operator==(const ResourceHandle& other) const
 		{
@@ -108,6 +102,21 @@ namespace fluffy_fox
 	}
 
 	template<typename T>
+	ResourceHandle<T>& ResourceHandle<T>::operator=(ResourceHandle<T>&& other)
+	{
+		if (resource_manager_)
+		{
+			resource_manager_->release<T>(resource_id_);
+		}
+
+		resource_id_ = std::move(other.resource_id_);
+		resource_manager_ = other.resource_manager_;
+		other.resource_manager_ = nullptr;
+
+		return *this;
+	}
+
+	template<typename T>
 	ResourceHandle<T>::ResourceHandle(const ResourceHandle<T>& other) :
 		resource_id_(other.resource_id_),
 		resource_manager_(other.resource_manager_)
@@ -119,6 +128,11 @@ namespace fluffy_fox
 	template<typename T>
 	ResourceHandle<T>& ResourceHandle<T>::operator=(const ResourceHandle<T>& other)
 	{
+		if (resource_manager_)
+		{
+			resource_manager_->release<T>(resource_id_);
+		}
+
 		resource_id_ = other.resource_id_;
 		resource_manager_ = other.resource_manager_;
 
