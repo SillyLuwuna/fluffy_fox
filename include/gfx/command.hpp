@@ -3,6 +3,7 @@
 #include "gfx/device.hpp"
 #include "gfx/gpu/gpu_buffer.hpp"
 #include "gfx/gpu/gpu_image.hpp"
+#include "gfx/pipeline.hpp"
 #include "gfx/render_graph/render_target.hpp"
 
 #include <vulkan/vulkan_raii.hpp>
@@ -82,6 +83,7 @@ namespace fluffy_fox::gfx
 		void begin_rendering(const vk::RenderingInfo& render_info);
 		void set_viewport(const vk::Viewport& viewport);
 		void set_scissor(const vk::Rect2D& scissor);
+		void bind_pipeline(const Pipeline& pipeline);
 
 		void begin();
 		void end();

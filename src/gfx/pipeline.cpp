@@ -6,13 +6,17 @@ using namespace fluffy_fox::gfx;
 
 Pipeline::Pipeline(
 	const Device& device,
-	const RenderTarget& render_target,
-	ResourceHandle<Shader> shader,
 	const PipelineOpts& opts
 ) :
 	opts_(opts),
-	pipeline_layout_(create_pipeline_layout(device, *shader)),
-	pipeline_(create_pipeline(device, *shader, swapchain.format(), opts))
+	pipeline_layout_(create_pipeline_layout(device, *opts.shader)),
+	pipeline_(create_pipeline(
+		device,
+		*opts.shader,
+		opts.color_format,
+		opts.depth_format,
+		opts
+	))
 { }
 
 vk::raii::PipelineLayout Pipeline::create_pipeline_layout(
@@ -37,23 +41,11 @@ vk::raii::PipelineLayout Pipeline::create_pipeline_layout(
 	return vk::raii::PipelineLayout(device.logical(), pipeline_layout_info);
 }
 
-vk::raii::DescriptorSetLayout Pipeline::create_descriptor_set_layout(
-	const Device& device,
-	const std::vector<vk::DescriptorSetLayoutBinding>& bindings
-)
-{
-	vk::DescriptorSetLayoutCreateInfo layout_info {
-		.bindingCount = static_cast<u32>(bindings.size()),
-		.pBindings = bindings.data()
-	};
-
-	return vk::raii::DescriptorSetLayout(device.logical(), layout_info);
-}
-
 vk::raii::Pipeline Pipeline::create_pipeline(
 	const Device& device,
 	const Shader& shader,
-	vk::Format format,
+	std::optional<vk::Format> color_format,
+	std::optional<vk::Format> depth_format,
 	const PipelineOpts& opts
 ) const
 {
@@ -80,8 +72,7 @@ vk::raii::Pipeline Pipeline::create_pipeline(
 	);
 
 	vk::PipelineMultisampleStateCreateInfo multisampler = get_multisampler(
-		device,
-		opts.multisampling
+		opts.sample_count
 	);
 
 	vk::PipelineDepthStencilStateCreateInfo depth_stencil = get_depth_stencil();
@@ -92,12 +83,9 @@ vk::raii::Pipeline Pipeline::create_pipeline(
 	vk::PipelineColorBlendStateCreateInfo color_blend =
 		get_color_blend(color_blend_attachment);
 
+	vk::Format* color_format_ptr = color_format.has_value() ? &*color_format : nullptr;
 	vk::PipelineRenderingCreateInfo pipeline_gfx_create_info =
-		get_pipeline_rendering_create_info(
-			device,
-			&format,
-			opts.depth_testing
-		);
+		get_pipeline_rendering_create_info(color_format_ptr, depth_format);
 
 	vk::GraphicsPipelineCreateInfo graphics_pipeline_create_info {
 		.stageCount = static_cast<u32>(shader_stages.size()),
@@ -107,7 +95,7 @@ vk::raii::Pipeline Pipeline::create_pipeline(
 		.pViewportState = &viewport_state,
 		.pRasterizationState = &rasterizer,
 		.pMultisampleState = &multisampler,
-		.pDepthStencilState = opts.depth_testing ? &depth_stencil : nullptr,
+		.pDepthStencilState = depth_format.has_value() ? &depth_stencil : nullptr,
 		.pColorBlendState = &color_blend,
 		.pDynamicState = &dynamic_state,
 		.layout = pipeline_layout_,
@@ -220,14 +208,13 @@ vk::PipelineRasterizationStateCreateInfo Pipeline::get_rasterizer(
 }
 
 vk::PipelineMultisampleStateCreateInfo Pipeline::get_multisampler(
-	const Device& device,
-	bool enabled
+	vk::SampleCountFlagBits sample_count
 )
 {
 	return {
 		// FIXME sync msaa sample count with render target
-		.rasterizationSamples = enabled ? /* device.msaa_sample_count() */ : vk::SampleCountFlagBits::e1,
-		.sampleShadingEnable = enabled, // PERF slow but better quality multi sampling
+		.rasterizationSamples = sample_count,
+		.sampleShadingEnable = sample_count != vk::SampleCountFlagBits::e1, // PERF slow but better quality multi sampling
 		.minSampleShading = 0.2f
 	};
 }
@@ -276,14 +263,23 @@ vk::PipelineColorBlendStateCreateInfo Pipeline::get_color_blend(
 }
 
 vk::PipelineRenderingCreateInfo Pipeline::get_pipeline_rendering_create_info(
-	const Device& device,
-	const vk::Format* format,
-	bool depth_testing_enabled
+	vk::Format* color_format,
+	std::optional<vk::Format> depth_format
 )
 {
 	return {
-		.colorAttachmentCount = 1,
-		.pColorAttachmentFormats = format,
-		.depthAttachmentFormat = depth_testing_enabled ? device.depth_format() : vk::Format::eUndefined
+		.colorAttachmentCount = color_format ? 1u : 0u,
+		.pColorAttachmentFormats = color_format,
+		.depthAttachmentFormat = depth_format.value_or(vk::Format::eUndefined)
 	};
+}
+
+bool Pipeline::operator==(const Pipeline& other) const
+{
+	return opts_ == other.opts_;
+}
+
+u64 Pipeline::hash() const
+{
+	return opts_.hash();
 }

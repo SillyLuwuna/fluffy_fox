@@ -94,12 +94,12 @@ RenderPass& RenderPass::set(std::string var_name, RenderData data)
 	return *this;
 }
 
-RenderPass& RenderPass::draw(const Mesh& mesh, Shader& shader)
+RenderPass& RenderPass::draw(const Mesh& mesh, ResourceHandle<Shader>& shader)
 {
 	// TODO instead of Mesh, generic way to pass vertexes
 	draws_.emplace_back<RenderDraw>({
 		.mesh = &mesh,
-		.shader = &shader,
+		.shader = shader,
 		.inputs = std::move(curr_draw_inputs_)
 	});
 

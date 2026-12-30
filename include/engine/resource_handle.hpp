@@ -1,5 +1,8 @@
 #pragma once
 
+#include <fluff/types.hpp>
+using namespace fluff::types;
+
 #include <string>
 namespace fluffy_fox
 {
@@ -40,6 +43,16 @@ namespace fluffy_fox
 			resource_manager_ = other.resource_manager_;
 			other.resource_manager_ = nullptr;
 			return *this;
+		}
+
+		inline bool operator==(const ResourceHandle& other) const
+		{
+			return resource_id_ == other.resource_id_;
+		}
+
+		inline u64 hash() const
+		{
+			return std::hash<std::string>{}(resource_id_);
 		}
 
 		ResourceHandle(std::nullptr_t);

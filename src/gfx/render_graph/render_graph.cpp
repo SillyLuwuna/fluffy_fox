@@ -621,12 +621,36 @@ void RenderGraph::record_command(FrameData& frame)
 		cmd.set_viewport(viewport);
 		cmd.set_scissor(scissor);
 
+		Pipeline* bound_pipeline = nullptr;
+
+		RenderTargetNode* color_node = pass.color_target_ ? &targets_[pass.color_target_->id] : nullptr;
+		RenderTargetNode* depth_node = pass.depth_target_ ? &targets_[pass.depth_target_->id] : nullptr;
 		for (RenderDraw& draw : pass.draws_)
 		{
 			const Mesh& mesh = *draw.mesh;
 			Shader& shader = *draw.shader;
-			// get/create pipeline
-			// bind pipeline if different
+
+			PipelineOpts opts {
+				.shader = draw.shader,
+				// .color_format = color_node ? color_node->format : vk::Format::eUndefined,
+				// .depth_format = depth_node ? depth_node->format : vk::Format::eUndefined,
+				.color_format = color_node ? std::make_optional(color_node->format) : std::nullopt,
+				.depth_format = depth_node ? std::make_optional(depth_node->format) : std::nullopt,
+				.sample_count = pass.msaa_samples_,
+				.color_blending_mode = ColorBlendingMode::Transparent, // TODO make these an option for the caller
+				.cull_mode = CullMode::Back,
+				.polygon_mode = PolygonMode::Fill,
+				.front_face = FrontFace::CounterClockwise,
+				.mesh_topology = MeshTopology::Triangles,
+				.line_width = 1.0f
+			};
+
+			auto [it, inserted] = pipelines_.try_emplace(opts, device_, opts);
+			if (inserted || (&it->second != bound_pipeline))
+			{
+				bound_pipeline = &it->second;
+				cmd.bind_pipeline(*bound_pipeline);
+			}
 
 			// look up each input (draw -> pass -> graph)
 			// copy values to uniform buffers / buffers

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "gfx/command.hpp"
+#include "gfx/pipeline.hpp"
 #include "gfx/render_graph/format.hpp"
 #include "gfx/render_graph/render_pass.hpp"
 #include "gfx/swapchain.hpp"
@@ -49,7 +50,7 @@ namespace fluffy_fox::gfx
 
 		std::vector<vk::raii::Semaphore> render_finished_semaphores_;
 
-		// std::unordered_map<u32, GpuImage> msaa_image_cache_;
+		std::unordered_map<PipelineOpts, Pipeline> pipelines_;
 
 		std::vector<FrameData> frames_;
 		u32 curr_frame_;

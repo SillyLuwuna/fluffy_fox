@@ -319,3 +319,11 @@ void Command::set_scissor(const vk::Rect2D& scissor)
 {
 	command_buffer_.setScissor(0, scissor);
 }
+
+void Command::bind_pipeline(const Pipeline& pipeline)
+{
+	command_buffer_.bindPipeline(
+		vk::PipelineBindPoint::eGraphics,
+		*pipeline.pipeline()
+	);
+}

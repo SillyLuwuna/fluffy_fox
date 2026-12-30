@@ -12,7 +12,7 @@ namespace fluffy_fox::gfx
 	struct RenderDraw
 	{
 		const Mesh* mesh;
-		Shader* shader;
+		ResourceHandle<Shader> shader;
 		DrawInputs inputs;
 	};
 
@@ -46,6 +46,6 @@ namespace fluffy_fox::gfx
 		RenderPass& depth(float clear_depth);
 		RenderPass& msaa(u32 sample_count); // FIXME the RenderPass should be immutable after creation
 		RenderPass& set(std::string var_name, RenderData data);
-		RenderPass& draw(const Mesh& mesh, Shader& shader);
+		RenderPass& draw(const Mesh& mesh, ResourceHandle<Shader>& shader);
 	};
 }
