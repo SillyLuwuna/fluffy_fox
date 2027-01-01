@@ -33,7 +33,7 @@ namespace fluffy_fox::gfx
 		std::vector<Range> free; // (sorted by offset)
 	};
 
-	class Gpu2
+	class Gpu2 // TODO change to GpuAllocator
 	{
 	private:
 		friend class GpuMemory;

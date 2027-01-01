@@ -1,9 +1,13 @@
 #pragma once
 
+#include "gfx/gpu/gpu2.hpp"
 #include "gfx/command.hpp"
 #include "gfx/pipeline.hpp"
 #include "gfx/render_graph/format.hpp"
 #include "gfx/render_graph/render_pass.hpp"
+#include "gfx/render_graph/shader_binding.hpp"
+#include "gfx/render_graph/shader_buffer.hpp"
+#include "gfx/render_graph/shader_set.hpp"
 #include "gfx/swapchain.hpp"
 #include "vulkan/vulkan.hpp"
 #include <glm/glm.hpp>
@@ -38,6 +42,7 @@ namespace fluffy_fox::gfx
 		vk::raii::SurfaceKHR& surface_;
 		const Device& device_;
 		Swapchain& swapchain_;
+		Gpu2 gpu_;
 
 		std::vector<GpuImage> target_images_;
 		std::vector<RenderTargetNode> targets_;
@@ -51,6 +56,9 @@ namespace fluffy_fox::gfx
 		std::vector<vk::raii::Semaphore> render_finished_semaphores_;
 
 		std::unordered_map<PipelineOpts, Pipeline> pipelines_; // TODO pipeline aren't being removed when they stop being used
+		std::unordered_map<ShaderSetFrameKey, ShaderSet> persistent_sets_;
+		std::unordered_map<ShaderSetFrameKey, std::vector<ShaderSet>> frame_sets_;
+		std::unordered_map<ShaderSetFrameKey, std::vector<u8>> cpu_memory_;
 
 		std::vector<FrameData> frames_;
 		u32 curr_frame_;
@@ -91,6 +99,13 @@ namespace fluffy_fox::gfx
 			AttachmentType type
 		);
 
+		ShaderResource make_empty_shader_resource(const ShaderTypeInfo& binding_info) const;
+		ShaderSet create_shader_set(
+			ResourceHandle<Shader>& shader,
+			u64 set,
+			bool persistent
+		) const;
+
 	public:
 		RenderGraph(
 			Window& window,
@@ -104,6 +119,8 @@ namespace fluffy_fox::gfx
 
 		RenderTarget target(std::string name, vk::Extent2D size, Format format);
 		RenderTarget screen();
+
+		ShaderBuffer allocate(ResourceHandle<Shader> shader, u64 set, bool persistent);
 
 		bool compile();
 		void execute();

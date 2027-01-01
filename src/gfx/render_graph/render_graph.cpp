@@ -1,6 +1,7 @@
 #include "gfx/render_graph/render_graph.hpp"
 #include "gfx/gpu/gpu_image2.hpp"
 #include "gfx/gpu/gpu.hpp"
+#include "gfx/render_graph/shader_set.hpp"
 #include <queue>
 
 namespace fluffy_fox::gfx
@@ -708,4 +709,117 @@ void RenderGraph::execute()
 	next_frame();
 }
 
+ShaderResource RenderGraph::make_empty_shader_resource(
+	const ShaderTypeInfo& binding_info
+) const
+{
+	switch (binding_info.type)
+	{
+		case ShaderBindingType::Buffer:
+			return ShaderResourceBuffer();
+		case ShaderBindingType::Image:
+			return ShaderResourceImage();
+		case ShaderBindingType::Sampler:
+			return ShaderResourceSampler{nullptr};
+		case ShaderBindingType::CombinedImageSampler:
+			return ShaderResourceCombined{{}, nullptr};
+		case ShaderBindingType::Other:
+			log::fatal("RenderGraph: received shader binding of unknown type");
+			break;
+	}
 }
+
+ShaderSet RenderGraph::create_shader_set(
+	ResourceHandle<Shader>& shader,
+	u64 set,
+	bool persistent
+) const
+{
+	const std::vector<std::vector<ShaderTypeInfo>>& binding_set_infos =
+		shader->description().binding_info;
+
+	ShaderSet shader_set {
+		.shader = shader, // don't move, or binding_set_infos might become dangling
+		.bindings = {},
+		.is_persistent = persistent,
+		.gpu_dirty = true,
+		.cpu_dirty = {},
+		.descriptor_set = nullptr
+	};
+
+	const std::vector<ShaderTypeInfo>& binding_infos = binding_set_infos[set];
+
+	for (u32 i = 0; i < binding_infos.size() ; i++)
+	{
+		if (i % 64 == 0)
+		{
+			shader_set.cpu_dirty.emplace_back();
+		}
+
+		const ShaderTypeInfo& binding_info = binding_infos[i];
+		ShaderBinding binding {
+			.units = {},
+			.buffer_info = binding_info.buffer_info
+		};
+
+		for (u32 j = 0; j < binding_info.element_count; j++)
+		{
+			binding.units.emplace_back(make_empty_shader_resource(binding_info));
+		}
+
+		shader_set.bindings.emplace_back(std::move(binding));
+	}
+
+	return shader_set;
+}
+
+ShaderBuffer RenderGraph::allocate(
+	ResourceHandle<Shader> shader,
+	u64 set,
+	bool persistent
+)
+{
+	if (set >= shader->description().binding_info.size())
+	{
+		log::fatal("Trying to allocate for unexistant set");
+	}
+
+	ShaderSetKey set_key {
+		.shader_id = shader->id(),
+		.set_number = set,
+	};
+
+	std::vector<u8>* cpu_memory;
+
+	ShaderSetFrameKey frame_key {
+		.set_key = set_key,
+		.persistent = persistent,
+		.id = persistent ? persistent_sets_.size() : frame_sets_.size()
+	};
+
+	if (persistent)
+	{
+		ShaderSet shader_set = create_shader_set(shader, set, persistent);
+		persistent_sets_[frame_key] = std::move(shader_set);
+
+		cpu_memory = &(cpu_memory_[frame_key] = {});
+	}
+	else
+	{
+		std::vector<ShaderSet> set_frames;
+		set_frames.reserve(frames_in_flight_);
+		for (u32 i = 0; i < frames_in_flight_; i++)
+		{
+			set_frames.emplace_back(create_shader_set(shader, set, persistent));
+		}
+		frame_sets_[frame_key] = std::move(set_frames);
+
+		cpu_memory = &(cpu_memory_[frame_key] = {});
+	}
+
+	return ShaderBuffer(this, frame_key, *cpu_memory);
+	// TODO mipmaps
+}
+
+}
+

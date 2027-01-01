@@ -39,8 +39,32 @@ namespace fluffy_fox::gfx
 		ShaderEntryPoint entry_point;
 	};
 
+	enum class ShaderBindingType
+	{
+		Buffer,
+		Image,
+		Sampler,
+		CombinedImageSampler,
+		Other
+	};
+
+	struct ShaderBufferInfo
+	{
+		u32 element_size;
+		u32 size_lower_bound;
+		u32 size_upper_bound;
+	};
+
+	struct ShaderTypeInfo
+	{
+		ShaderBindingType type;
+		u32 element_count;
+		std::optional<ShaderBufferInfo> buffer_info;
+	};
+
 	struct ShaderDescription
 	{
+		std::vector<std::vector<ShaderTypeInfo>> binding_info;
 		std::vector<std::vector<vk::DescriptorSetLayoutBinding>> descriptor_set_bindings;
 		std::vector<vk::raii::DescriptorSetLayout> descriptor_sets;
 		std::optional<vk::PushConstantRange> push_constants;
@@ -128,6 +152,8 @@ namespace fluffy_fox::gfx
 		) const;
 
 		std::vector<u32> compile_slang(const std::vector<std::string>& files);
+
+		static ShaderBindingType classify(SpvReflectDescriptorType type);
 
 		std::optional<ShaderDescription> reflect(std::span<const ShaderSource> src) const;
 

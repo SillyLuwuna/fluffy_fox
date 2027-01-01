@@ -51,6 +51,7 @@ vk::raii::Pipeline Pipeline::create_pipeline(
 {
 	const ShaderDescription& shader_desc = shader.description();
 
+	// FIXME do a binary OR across the shader stages of ALL stages that use this pipeline, not just one.
 	std::vector<vk::PipelineShaderStageCreateInfo> shader_stages = get_shader_stages(shader);
 
 	std::vector<vk::DynamicState> dynamic_states = get_dynamic_states();

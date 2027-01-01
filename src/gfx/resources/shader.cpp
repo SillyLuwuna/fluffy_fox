@@ -223,6 +223,7 @@ std::optional<std::string> Shader::find_entry(
 	return found;
 }
 
+// TODO check each field's alignment
 bool Shader::reflect_vertex_inputs(
 	const SpvReflectShaderModule& module,
 	const char* entry,
@@ -316,6 +317,34 @@ vk::raii::DescriptorSetLayout Shader::create_descriptor_set_layout(
 	return vk::raii::DescriptorSetLayout(device_.logical(), layout_info);
 }
 
+ShaderBindingType Shader::classify(SpvReflectDescriptorType type)
+{
+	switch (type)
+	{
+		case SPV_REFLECT_DESCRIPTOR_TYPE_UNIFORM_BUFFER:
+		case SPV_REFLECT_DESCRIPTOR_TYPE_STORAGE_BUFFER:
+		case SPV_REFLECT_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC:
+		case SPV_REFLECT_DESCRIPTOR_TYPE_STORAGE_BUFFER_DYNAMIC:
+		case SPV_REFLECT_DESCRIPTOR_TYPE_UNIFORM_TEXEL_BUFFER:
+		case SPV_REFLECT_DESCRIPTOR_TYPE_STORAGE_TEXEL_BUFFER:
+			return ShaderBindingType::Buffer;
+
+		case SPV_REFLECT_DESCRIPTOR_TYPE_SAMPLED_IMAGE:
+		case SPV_REFLECT_DESCRIPTOR_TYPE_STORAGE_IMAGE:
+		case SPV_REFLECT_DESCRIPTOR_TYPE_INPUT_ATTACHMENT:
+			return ShaderBindingType::Image;
+
+		case SPV_REFLECT_DESCRIPTOR_TYPE_SAMPLER:
+			return ShaderBindingType::Sampler;
+
+		case SPV_REFLECT_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER:
+			return ShaderBindingType::CombinedImageSampler;
+
+		default:
+			return ShaderBindingType::Other;
+	}
+}
+
 // TODO cleanup
 std::optional<ShaderDescription> Shader::reflect(
 	std::span<const ShaderSource> stages
@@ -323,6 +352,7 @@ std::optional<ShaderDescription> Shader::reflect(
 {
 	ShaderDescription result;
 	std::map<u32, std::map<u32, vk::DescriptorSetLayoutBinding>> sets;
+	std::map<u32, std::map<u32, ShaderTypeInfo>> shader_type_info;
 	u32 push_begin = std::numeric_limits<u32>::max();
 	u32 push_end = 0;
 	vk::ShaderStageFlags push_stages = static_cast<vk::ShaderStageFlags>(0);
@@ -363,6 +393,33 @@ std::optional<ShaderDescription> Shader::reflect(
 				log::error("Shader: runtime-sized descriptor arrays need a manual count");
 				return std::nullopt;
 			}
+
+			ShaderTypeInfo shader_info {
+				.type = classify(binding->descriptor_type),
+				.element_count = binding_count,
+				.buffer_info = std::nullopt
+			};
+
+			// TODO doesn't account for texel and dynamic types, which are also marked buffers.
+			if (binding->descriptor_type == SPV_REFLECT_DESCRIPTOR_TYPE_UNIFORM_BUFFER ||
+				binding->descriptor_type == SPV_REFLECT_DESCRIPTOR_TYPE_STORAGE_BUFFER)
+			{
+				SpvReflectBlockVariable& block = binding->block;
+				SpvReflectBlockVariable& last = block.members[block.member_count - 1];
+				u32 size = last.offset + last.size;
+				u32 upper_size = ((size + 15) / 16) * 16; // allow up to 16-byte tail padding
+				const SpvReflectTypeDescription& type = *block.members[0].type_description;
+				bool is_array = type.type_flags & SPV_REFLECT_TYPE_FLAG_ARRAY;
+
+				shader_info.buffer_info = ShaderBufferInfo {
+					.element_size = is_array ? type.traits.array.stride : size,
+					.size_lower_bound = size,
+					.size_upper_bound = upper_size
+				};
+
+			}
+
+			shader_type_info[binding->set][binding->binding] = shader_info;
 
 			vk::DescriptorType type = static_cast<vk::DescriptorType>(binding->descriptor_type);
 			auto [it, added] = sets[binding->set].try_emplace(
@@ -412,6 +469,25 @@ std::optional<ShaderDescription> Shader::reflect(
 			if (!reflect_vertex_inputs(module.module, entry->c_str(), result))
 			{
 				return std::nullopt;
+			}
+		}
+	}
+
+	if (!shader_type_info.empty())
+	{
+		u32 set_count = shader_type_info.rbegin()->first + 1;
+		result.binding_info = std::vector<std::vector<ShaderTypeInfo>>(set_count);
+		for (u32 i = 0; i < set_count; i++)
+		{
+			if (!shader_type_info.contains(i)) continue;
+			std::map<u32, ShaderTypeInfo> binding_infos = shader_type_info[i];
+			u32 binding_count = binding_infos.rbegin()->first + 1;
+
+			result.binding_info[i] = std::vector<ShaderTypeInfo>(binding_count);
+			for (u32 j = 0; j < set_count; j++)
+			{
+				if (!binding_infos.contains(j)) continue;
+				result.binding_info[i][j] = binding_infos[j];
 			}
 		}
 	}

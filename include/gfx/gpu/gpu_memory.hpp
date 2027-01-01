@@ -8,7 +8,7 @@ using namespace fluff::types;
 namespace fluffy_fox::gfx
 {
 	class Gpu2;
-	class Block;
+	struct Block;
 
 	class GpuMemory
 	{
